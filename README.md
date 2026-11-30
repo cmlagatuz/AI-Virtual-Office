@@ -1,32 +1,37 @@
-# AI Engineering Team Starter Kit
+# AI Virtual Office
 
-**Version 1.0 · 24 November 2026 · Project-neutral**
+A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
-A portable, five-role AI engineering operating system for a new or existing GitHub repository. It packages original role charters, agent profiles, reusable skills, governance, handoffs, QA/security/release procedures, optional MCP examples and a non-overwriting installer. It does not install third-party software, connect accounts, spend money, deploy anything or start autonomous agents.
+## Features
 
-## Organization
+- Office, Task Board, Approvals (review queue), and Organization views.
+- Dedicated Owner, PM and External PM rooms, development desks, server racks, bookshelves, planning and lounge areas.
+- Tile-based walking routes around furniture and walls through defined doorways, with seated work and illustrative rest animations.
+- GitHub URL and existing absolute local folder registration.
+- Persistent local project/task records and real-time Server-Sent Events (SSE).
+- Authenticated local agent event ingestion; stale reports become unconfirmed.
 
-Owner (human final approval) → Project Manager (strategy, directives, priorities, release governance) → Deputy Project Manager (coordination, automation, functional QA) → Backend, Frontend, Security (independent assurance). PM controls routing; the Deputy coordinates approved tasks without replacing independent specialist responsibilities.
+## Quick start
 
-## Start here
+Requires Node.js compatible with Vite 8 (Node 22.12+ or supported newer release) and npm.
 
-1. Read [INSTALL.md](INSTALL.md).
-2. Install `repo-template/` into your selected project root (copy hidden directories too, or use the installer).
-3. Fill `docs/ai/PROJECT_PROFILE.md` with actual repo, environment, paths, tests, budget and approvals.
-4. Start Project Manager using `docs/ai/FIRST_TASK.md`.
-5. Add only selected optional skills and MCP connections after capability and safety checks.
+```sh
+cd office
+npm install
+npm run dev
+```
 
-## Included in repo-template
+Open **http://localhost:5173**. The server binds to loopback only; do not expose it publicly or via a tunnel. Local OS access is the trust boundary.
 
-- `AGENTS.md`, `SKILLS.md`, `agents/`: canonical shared instructions and five role charters.
-- `.github/agents/`: five VS Code / GitHub Copilot role profiles; `.github/prompts/`: status/resume prompts; issue and PR templates.
-- `.opencode/agents/` and `opencode.json`: five OpenCode profiles and conservative approval defaults.
-- `.agents/skills/`: 15 original portable Agent Skills (uppercase `SKILL.md` in each folder).
-- `docs/ai/`: SOP, project profile, release gates, automation, model policy, handoff, templates, source catalog, MCP setup and ChatGPT project setup.
-- `config/`: inert optional MCP examples; no credentials, live connection or auto-approval.
+Run routing regression checks with `node --test layout.test.mjs` from the office directory. Build the UI with `npm run build`.
 
-The package is not an app scaffold; it adapts to the product's existing stack. For GitHub, the files become version-controlled team policy, not a guarantee of agent execution. For VS Code/OpenCode, actual tool capabilities depend on client, version, subscription and runtime policy. The optional skill packages remain upstream and are not redistributed here.
+## Agent integration
 
-## Release philosophy
+This application is a monitoring and directive-recording foundation, **not an autonomous agent runner**. Project registration does not clone or modify a repository. Task assignment records a queue item; a separate authorized local adapter is required to execute it. See [office integration details](office/README.md).
 
-One task owner; one source of truth; exact commit evidence; independent functional and security reviews; explicit owner GO. Source-ready, preview, staging and live are separate states. Prefer reliable work and verified acceptance over raw agent count or maximum model effort.
+The interface only treats a fresh authenticated working report as confirmed work. Rest animations are illustrative. Queued work is not evidence of actual execution.
+
+## Stack and status
+
+React 19, Vite 8, Canvas 2D, Fastify 5, local JSON persistence and SSE. PostgreSQL, isolated execution, multi-user authentication, formal approval enforcement and deployment are not yet implemented. The current geometry is a custom reference-inspired illustration rather than a pixel-identical replica. Routing checks do not establish browser visual acceptance or crowd collision avoidance.
+

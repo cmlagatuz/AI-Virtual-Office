@@ -40,8 +40,8 @@ export default function Office({states,connected,tasks=[],infrastructure,ready=f
  if(o.kind==='counter'){prism(x+.08,y+.08,.83,h-.16,0,27,'#ece1d2','#a69987','#c1b29d');prism(x+.04,y+.05,.92,h-.1,27,3,'#fff5e7');prism(x+.2,y+.3,.45,.46,30,13,'#59696c','#344449','#758283');prism(x+.22,y+1.5,.35,.38,30,6,'#e9bb6b');}
  }
  function avatar(a,ms,seated,working,relax){const t=ms/1000,walk=a.route.length>0,cycle=walk?Math.sin(a.phase*11):0, [px,py]=P(a.x+.5,a.y+.5);const bob=walk?Math.abs(cycle)*2:0;
- ellipse(px,py+1,12,5,'#312d2221');g.save();g.translate(px,py-bob);if(a.dir[0]-a.dir[1]<0)g.scale(-1,1);
- const loungeSeated=relax&&a.i%3!==2;const base=seated||loungeSeated?13:0;g.translate(0,-base);
+ ellipse(px,py+1,12,5,'#312d2221');g.save();g.translate(px,py-bob);if(!seated&&a.dir[0]-a.dir[1]<0)g.scale(-1,1);
+ const loungeSeated=relax&&(a.i%3!==2||a.i%2===1);const base=seated||loungeSeated?13:0;g.translate(0,-base);
  const {skin,shirt,hair,style}=people[a.id];
  // Articulated trouser legs, shoes, torso, shoulders, sleeves, hands.
  g.lineCap='round';g.lineWidth=5;g.strokeStyle='#344651';
@@ -49,12 +49,12 @@ export default function Office({states,connected,tasks=[],infrastructure,ready=f
  const grad=g.createLinearGradient(-12,-30,12,-12);grad.addColorStop(0,shirt);grad.addColorStop(1,'#243a45');rounded(-11,-32,22,22,7,grad);rounded(-4,-36,8,8,3,skin);
  let arm=working?Math.sin(t*9+a.i)*2:walk?cycle*7:0;
  for(const s of [-1,1]){g.strokeStyle=shirt;g.lineWidth=7;g.beginPath();g.moveTo(s*8,-28);g.lineTo(seated?-7+s*4:s*11,-20);g.stroke();g.strokeStyle=skin;g.lineWidth=5;g.beginPath();g.moveTo(seated?-7+s*4:s*11,-20);g.lineTo(seated?-23+s*4:s*9+(walk?s*arm:0),seated?-13+s*arm:-15+(s*arm));g.stroke()}
- ellipse(0,-43,11,13,skin);ellipse(-10,-42,2.6,3.7,skin);ellipse(10,-42,2.6,3.7,skin);
+ if(style==='long')rounded(-12,-51,24,28,9,hair);ellipse(0,-43,11,13,skin);ellipse(-10,-42,2.6,3.7,skin);ellipse(10,-42,2.6,3.7,skin);
  g.fillStyle=hair;g.beginPath();g.moveTo(-11,-43);g.quadraticCurveTo(-15,-59,0,-58);g.quadraticCurveTo(14,-57,11,-41);g.lineTo(7,-48);g.quadraticCurveTo(-1,-45,-4,-51);g.quadraticCurveTo(-8,-44,-11,-43);g.fill();
- if(style==='bun')ellipse(-5,-58,5,4,hair);const eyeY=-42;if(!seated&&a.dir[0]+a.dir[1]<0){ellipse(0,-43,11,13,hair);}else{ellipse(-4,eyeY,1.2,1.7,'#302e29');ellipse(4,eyeY,1.2,1.7,'#302e29');ellipse(0,-37,2.2,.8,'#a66d59');}if(style==='glasses'&&a.dir[0]+a.dir[1]>=0){g.strokeStyle='#4c4741';g.lineWidth=.85;g.strokeRect(-7,-45,6,5);g.strokeRect(1,-45,6,5);line([-1,-43],[1,-43],'#4c4741')}
+ if(style==='bun')ellipse(-5,-58,5,4,hair);const eyeY=-42;if(seated){ellipse(-6,eyeY,1.3,1.8,'#302e29');ellipse(-11,-39,2.7,2,skin);ellipse(-7,-35,2,.7,'#a66d59');}else if(a.dir[0]+a.dir[1]<0){ellipse(0,-43,11,13,hair);}else{ellipse(-4,eyeY,1.2,1.7,'#302e29');ellipse(4,eyeY,1.2,1.7,'#302e29');ellipse(0,-37,2.2,.8,'#a66d59');}if(style==='glasses'&&!seated&&a.dir[0]+a.dir[1]>=0){g.strokeStyle='#4c4741';g.lineWidth=.85;g.strokeRect(-7,-45,6,5);g.strokeRect(1,-45,6,5);line([-1,-43],[1,-43],'#4c4741')}
  if(relax&&!walk){if(a.i%3===0){rounded(9,-20+Math.sin(t*2)*3,7,10,2,'#e5a64d');line([13,-20],[15,-25],'#fff7df')}else if(a.i%3===1){poly([[-14,-18],[0,-15],[14,-18],[14,-8],[0,-5],[-14,-8]],'#f7edda','#8d7659');line([0,-15],[0,-5],'#8d7659')}else{rounded(9,-70,25,13,6,'#fffefa');g.fillStyle='#6e8273';g.font='10px system-ui';g.fillText('···',15,-61)}}
  g.restore();}
- let raf=0,last=0,frameTime=0,hasOpened=false;function draw(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;frameTime=ms;g.clearRect(0,0,1100,720);
+ let raf=0,last=0,frameTime=0,hasOpened=false,lastMode='closed';function draw(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;frameTime=ms;g.clearRect(0,0,1100,720);
  // Warm architectural plinth and daylight, rather than tiled locker-room walls.
  prism(0,0,W,H,-10,10,'#eee6d8','#bcb3a6','#d4cbbf');
  poly([P(0,0),P(W,0),P(W,H),P(0,H)],'#f1e9dc');prism(22,18,1,1,-10,10,'#dfd7ca','#bcb3a6','#d4cbbf');
@@ -67,15 +67,15 @@ export default function Office({states,connected,tasks=[],infrastructure,ready=f
  for(const [t,x,y] of [['PM office',2.8,3.7],['Owner office',8.5,3.7],['External PM',14.5,3.7],['PM · restricted servers',1.8,3.3],['Planning',3.5,11.7],['Internal development',11,7.8],['External development',11,11.5],['Rest area',14,17.7],['Marketing',3,16.5],['Entrance / time-in',21,17.7]])label(t,x,y);
  const scene=objects.filter(o=>o.kind!=='rug').map(o=>({d:o.x+o.y+(o.w+o.h)/2,fn:()=>furniture(o)}));
  for(const [,x,y] of [...stations,['owner',8,1]])scene.push({d:x+y+.8,fn:()=>chair(x,y)});
- for(let i=0;i<rest.length;i++)if(i%3!==2){const [x,y]=rest[i];scene.push({d:x+y+.8,fn:()=>chair(x,y)});}
+ for(let i=0;i<rest.length;i++)if(i%3!==2||i%2===1){const [x,y]=rest[i];scene.push({d:x+y+.8,fn:()=>chair(x,y)});}
  const v=latest.current,mode=attendanceMode(v.infrastructure||{},v.connected,hasOpened);
- if(mode==='open')hasOpened=true;
+ if(mode==='open'){hasOpened=true;if(lastMode!=='open')for(const a of actors)a.arrived=false;}lastMode=mode;
  // Serialize movement, reserve all other occupied tiles and finish each edge before replanning.
  const occupiedFor=a=>actors.filter(o=>o!==a&&o.present).map(o=>[Math.round(o.x),Math.round(o.y)]);
  let moving=actors.find(a=>a.present&&a.route.length);
  for(const a of actors){
   const s=v.states[a.id],fresh=v.connected&&freshAgent(s,v.infrastructure),working=mode==='open'&&fresh&&s.status==='working',queued=v.tasks.some(t=>t.agent===a.id&&t.status==='queued');
-  const relaxing=mode==='break'||(mode==='open'&&fresh&&['idle','completed','review'].includes(s.status)&&!queued);
+  const relaxing=mode==='break'||(mode==='open'&&a.arrived&&fresh&&['idle','completed','review'].includes(s.status)&&!queued);
   const dest=mode==='closed'?outside:relaxing?rest[a.i]:stations[a.i].slice(1);
   a.target=dest;
   if(!a.present){if(mode!=='open'||moving)continue;const p=pathfind(outside,dest,occupiedFor(a));if(!p?.length)continue;[a.x,a.y]=outside;a.present=true;a.arrived=false;a.route=p.slice(1);moving=a;}

@@ -2,9 +2,13 @@
 
 A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
+## Interactive offline demo
+
+Download [demo.html](demo.html) using GitHub's Raw/Download raw file control, save it as an HTML file and open it in your browser. No installation is required. The standalone demo adapts the application renderer, adds simulated Docker/n8n switches and includes Office, Task Board, Approvals and Organization. All tasks and decisions are synthetic; it cannot control Docker or execute agents. Demo script was exercised with a mocked DOM/Canvas (startup, task review, approval, partial outage, shutdown and recovery); actual browser rendering has not been verified.
+
 ## Features
 
-- Office, Task Board, Approvals (review queue), and Organization views.
+- Office, Task Board, Approvals (Owner task decisions), and Organization views.
 - Dedicated Owner, PM and External PM rooms, development desks, server racks, bookshelves, planning and lounge areas.
 - Tile-based walking routes around furniture and walls through defined doorways, with seated work and illustrative rest animations.
 - GitHub URL and existing absolute local folder registration.
@@ -45,7 +49,7 @@ The interface only treats a fresh authenticated working report as confirmed work
 
 ## Stack and status
 
-React 19, Vite 8, Canvas 2D, Fastify 5, local JSON persistence and SSE. PostgreSQL, isolated execution, multi-user authentication, formal approval enforcement and deployment are not yet implemented. The current geometry is a custom reference-inspired illustration rather than a pixel-identical replica. Routing checks do not establish browser visual acceptance or crowd collision avoidance.
+React 19, Vite 8, Canvas 2D, Fastify 5, local JSON persistence and SSE. PostgreSQL, isolated execution, multi-user authentication, production release approval enforcement and deployment are not yet implemented. The current geometry is a custom reference-inspired illustration rather than a pixel-identical replica. Routing checks do not establish browser visual acceptance or crowd collision avoidance.
 
 
 ## Owner decisions and infrastructure interruptions

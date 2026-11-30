@@ -66,7 +66,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The Setup panel shows the actual Docker/n8n check results and check timestamp. The office periodically checks local readiness, not external model execution. Registration remains available offline, and directives can be queued, but agent reports are rejected while infrastructure is unavailable.
+Open http://localhost:5173. The Setup panel shows the actual Docker/n8n check results and check timestamp. Rack LEDs pulse only while readiness is verified. The office periodically checks local readiness, not external model execution. Registration remains available offline, and directives can be queued, but agent reports are rejected while infrastructure is unavailable.
 
 ## 4. Stop and troubleshoot
 

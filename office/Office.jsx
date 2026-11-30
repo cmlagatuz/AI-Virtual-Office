@@ -34,7 +34,7 @@ export default function Office({states,connected,tasks=[],infrastructure,ready=f
  shadow(x+.08,y+.08,w-.1,h-.1);
  if(o.kind==='sofa'){prism(x+.08,y+.08,w-.16,.85,0,13,'#b1c0a9','#7d907e','#92a58d');prism(x+.08,y+.08,w-.16,.20,13,18,'#a5b6a1','#70866f','#899e86');for(let k=0;k<3;k++)prism(x+.16+k*.9,y+.30,.81,.53,13,4,'#bccab2','#879d84','#a5b69d');for(const k of [x+.08,x+w-.23])prism(k,y+.15,.16,.75,13,9,'#9cae97','#758b76','#8b9d86');return}
  if(o.kind==='table'){for(const a of [x+.15,x+w-.22])for(const b of [y+.15,y+.78])prism(a,b,.10,.10,0,12,'#a9805a');prism(x+.08,y+.1,w-.16,.80,12,3,'#dbb286','#a67c52','#bc936c');prism(x+.45,y+.22,.4,.3,15,1,'#fffaf0');prism(x+1.6,y+.3,.19,.19,15,5,'#f6c779');return}
- if(o.kind==='rack'){for(let k=0;k<h;k++){prism(x+.1,y+k+.08,.78,.82,0,52,'#47555a','#202d33','#2d3b42');for(let n=0;n<6;n++){prism(x+.88,y+k+.15,.04,.65,5+n*7,3,'#31424b','#24343c','#31424b');line(P(x+.92,y+k+.27,6+n*7),P(x+.92,y+k+.36,6+n*7),latest.current.ready?'#6ed9da':'#34454b',1.6)}}return}
+ if(o.kind==='rack'){for(let k=0;k<h;k++){prism(x+.1,y+k+.08,.78,.82,0,52,'#47555a','#202d33','#2d3b42');for(let n=0;n<6;n++){prism(x+.88,y+k+.15,.04,.65,5+n*7,3,'#31424b','#24343c','#31424b');line(P(x+.92,y+k+.27,6+n*7),P(x+.92,y+k+.36,6+n*7),latest.current.ready?(reduced||Math.sin(frameTime/350+n*1.3+k*2.1)>-.25?'#6ed9da':'#397c80'):'#34454b',1.6)}}return}
  if(o.kind==='books'){prism(x+.06,y+.06,w-.12,.86,0,43,'#b7895d','#805d40','#9d734f');for(let shelf=0;shelf<3;shelf++){prism(x+.12,y+.12,w-.24,.9,5+shelf*12,1.7,'#dbba8e');for(let k=0;k<Math.floor(w*5);k++)prism(x+.16+k*.17,y+.68,.12,.24,7+shelf*12,7+(k%3),['#65988b','#c5a16c','#e4d5b6','#8795aa'][k%4],'#a58b6d','#786f62')}return}
  if(o.kind==='counter'){prism(x+.08,y+.08,.83,h-.16,0,27,'#ece1d2','#a69987','#c1b29d');prism(x+.04,y+.05,.92,h-.1,27,3,'#fff5e7');prism(x+.2,y+.3,.45,.46,30,13,'#59696c','#344449','#758283');prism(x+.22,y+1.5,.35,.38,30,6,'#e9bb6b');}
  }
@@ -53,7 +53,7 @@ export default function Office({states,connected,tasks=[],infrastructure,ready=f
  if(a.i%4===1)ellipse(-5,-58,5,4,hair);const eyeY=-42;ellipse(-4,eyeY,1.2,1.7,'#302e29');ellipse(4,eyeY,1.2,1.7,'#302e29');ellipse(0,-37,2.2,.8,'#a66d59');if(a.i%4===0){g.strokeStyle='#4c4741';g.lineWidth=.85;g.strokeRect(-7,-45,6,5);g.strokeRect(1,-45,6,5);line([-1,-43],[1,-43],'#4c4741')}
  if(relax&&!walk){if(a.i%3===0){rounded(9,-20+Math.sin(t*2)*3,7,10,2,'#e5a64d');line([13,-20],[15,-25],'#fff7df')}else if(a.i%3===1){ellipse(12,-17+Math.sin(t*2)*3,5,4,'#d9a36a')}else{rounded(9,-70,25,13,6,'#fffefa');g.fillStyle='#6e8273';g.font='10px system-ui';g.fillText('···',15,-61)}}
  g.restore();}
- let raf=0,last=0;function draw(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;g.clearRect(0,0,1100,720);
+ let raf=0,last=0,frameTime=0;function draw(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;frameTime=ms;g.clearRect(0,0,1100,720);
  // Warm architectural plinth and daylight, rather than tiled locker-room walls.
  prism(0,0,W,H,-10,10,'#eee6d8','#bcb3a6','#d4cbbf');
  poly([P(0,0),P(W,0),P(W,H),P(0,H)],'#f1e9dc');

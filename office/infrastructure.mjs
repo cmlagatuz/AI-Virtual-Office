@@ -11,7 +11,7 @@ export async function probe({command=async(args)=>(await run('docker',args,{time
   if(await command(['inspect','--type','container','--format','{{.State.Running}}',container])!=='true')return h;
   h.reason='n8n loopback port mapping not verified';
   const mapping=await command(['port',container,'5678/tcp']);
-  if(!mapping.split(/\r?\n/).includes('127.0.0.1:'+port))return h;
+  if(mapping.trim()!=='127.0.0.1:'+port)return h;
   h.reason='n8n database readiness check failed';
   const response=await request('http://127.0.0.1:'+port+'/healthz/readiness',{signal:AbortSignal.timeout(2500),redirect:'error'});
   if(response.status!==200)return h;

@@ -1,6 +1,6 @@
 # Windows 11: Docker + n8n prerequisites
 
-The office can open before the infrastructure is ready, but it stays empty and server LEDs remain off. Docker must respond, the configured n8n container must be running with a loopback port mapping, and its readiness endpoint must return 200. These checks are automatic. After success, the office lights activate and workers visually time in one at a time. If a check fails or expires, workers disappear and the office closes; old agent telemetry is no longer accepted as current. No workflow is started automatically.
+The office can open before the infrastructure is ready, but it stays empty and server LEDs remain off. Docker must respond, the configured n8n container must be running with a loopback port mapping, and its readiness endpoint must return 200. These checks are automatic. After success, the office lights activate and workers visually time in one at a time. If one prerequisite becomes unavailable or health is unknown after opening, employees walk to the lounge; if both are unavailable they walk to the exit. Old telemetry is invalidated. No workflow is started automatically.
 
 ## 1. Install Docker Desktop
 
@@ -78,8 +78,16 @@ docker compose stop
 docker compose start
 ```
 
-Use the logs locally; redact secrets before sharing. The office should automatically close after the next failed/expired check and reopen when both services recover. If you see an error about the node user, inspect the image and Docker Desktop's Linux container mode; do not run the container as root to bypass the issue.
+Use the logs locally; redact secrets before sharing. The office should automatically pause on failed or expired checks and reopen when both services recover. If you see an error about the node user, inspect the image and Docker Desktop's Linux container mode; do not run the container as root to bypass the issue.
 
 ## 5. What is and is not connected
 
 The Compose configuration starts n8n and the office validates its readiness. n8n workflow import, provider authentication, task dispatch, execution isolation and per-agent heartbeats still require a supported adapter. Do not confuse n8n infrastructure readiness with a connected AI workforce. No paid service or autonomous workflow is enabled.
+
+## Owner task approvals
+Set a strong local-only token before launching the office (PowerShell):
+
+```powershell
+$env:OFFICE_OWNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+```
+Keep it private. Enter it when confirming a task approval or rejection. It is never saved in browser storage. This is a local single-owner prototype, not full RBAC.

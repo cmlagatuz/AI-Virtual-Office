@@ -1,12 +1,13 @@
 import React,{useEffect,useRef} from 'react';
-import {W,H,stations,rest,objects,pathfind,entrance} from './layout.mjs';
-import {freshAgent} from './infrastructure-state.mjs';
+import {W,H,stations,rest,objects,pathfind,entrance,outside} from './layout.mjs';
+import {people} from './people.mjs';
+import {freshAgent,attendanceMode} from './infrastructure-state.mjs';
 const palette=['#314b65','#a35f6e','#386d9a','#4e806b','#756598'];
 export default function Office({states,connected,tasks=[],infrastructure,ready=false}){
  const ref=useRef(null),latest=useRef({states,connected,tasks,infrastructure,ready});latest.current={states,connected,tasks,infrastructure,ready};
  useEffect(()=>{
  const c=ref.current,g=c.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const actors=stations.map(([id,x,y],i)=>({id,i,x:entrance[0],y:entrance[1],target:[x,y],route:[],phase:0,dir:[0,-1],present:false,arrived:false}));
+ const actors=stations.map(([id,x,y],i)=>({id,i,x:outside[0],y:outside[1],target:[x,y],route:[],phase:0,dir:[0,-1],present:false,arrived:false}));
  const iso=(x,y,z=0)=>[465+(x-y)*26,112+(x+y)*13-z];
  const P=(x,y,z=0)=>iso(x,y,z);
  function poly(points,color,stroke){g.beginPath();points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=color;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=.7;g.stroke()}}
@@ -39,47 +40,53 @@ export default function Office({states,connected,tasks=[],infrastructure,ready=f
  if(o.kind==='counter'){prism(x+.08,y+.08,.83,h-.16,0,27,'#ece1d2','#a69987','#c1b29d');prism(x+.04,y+.05,.92,h-.1,27,3,'#fff5e7');prism(x+.2,y+.3,.45,.46,30,13,'#59696c','#344449','#758283');prism(x+.22,y+1.5,.35,.38,30,6,'#e9bb6b');}
  }
  function avatar(a,ms,seated,working,relax){const t=ms/1000,walk=a.route.length>0,cycle=walk?Math.sin(a.phase*11):0, [px,py]=P(a.x+.5,a.y+.5);const bob=walk?Math.abs(cycle)*2:0;
- ellipse(px,py+1,12,5,'#312d2221');g.save();g.translate(px,py-bob);if(walk&&a.dir[0]-a.dir[1]<0)g.scale(-1,1);
- const base=seated?13:0;g.translate(0,-base);
- const skin=['#f0c5a5','#d9aa88','#e7b78f','#f4cfac'][a.i%4],shirt=palette[a.i%5],hair=['#342c28','#49332b','#302e2a'][a.i%3];
+ ellipse(px,py+1,12,5,'#312d2221');g.save();g.translate(px,py-bob);if(a.dir[0]-a.dir[1]<0)g.scale(-1,1);
+ const loungeSeated=relax&&a.i%3!==2;const base=seated||loungeSeated?13:0;g.translate(0,-base);
+ const {skin,shirt,hair,style}=people[a.id];
  // Articulated trouser legs, shoes, torso, shoulders, sleeves, hands.
  g.lineCap='round';g.lineWidth=5;g.strokeStyle='#344651';
- for(const s of [-1,1]){g.beginPath();g.moveTo(s*4,-13);g.lineTo(s*4+(walk?s*cycle*6:seated?-5:0),seated?2:-5);g.lineTo(s*5+(walk?s*cycle*8:seated?-8:0),seated?8:0);g.stroke();ellipse(s*5+(walk?s*cycle*8:seated?-8:0),seated?8:0,4,2.7,'#293235')}
+ for(const s of [-1,1]){g.beginPath();g.moveTo(s*4,-13);g.lineTo(s*4+(walk?s*cycle*6:seated?-5:0),(seated||loungeSeated)?2:-5);g.lineTo(s*5+(walk?s*cycle*8:seated?-8:0),(seated||loungeSeated)?8:0);g.stroke();ellipse(s*5+(walk?s*cycle*8:seated?-8:0),seated?8:0,4,2.7,'#293235')}
  const grad=g.createLinearGradient(-12,-30,12,-12);grad.addColorStop(0,shirt);grad.addColorStop(1,'#243a45');rounded(-11,-32,22,22,7,grad);rounded(-4,-36,8,8,3,skin);
  let arm=working?Math.sin(t*9+a.i)*2:walk?cycle*7:0;
  for(const s of [-1,1]){g.strokeStyle=shirt;g.lineWidth=7;g.beginPath();g.moveTo(s*8,-28);g.lineTo(seated?-7+s*4:s*11,-20);g.stroke();g.strokeStyle=skin;g.lineWidth=5;g.beginPath();g.moveTo(seated?-7+s*4:s*11,-20);g.lineTo(seated?-23+s*4:s*9+(walk?s*arm:0),seated?-13+s*arm:-15+(s*arm));g.stroke()}
  ellipse(0,-43,11,13,skin);ellipse(-10,-42,2.6,3.7,skin);ellipse(10,-42,2.6,3.7,skin);
  g.fillStyle=hair;g.beginPath();g.moveTo(-11,-43);g.quadraticCurveTo(-15,-59,0,-58);g.quadraticCurveTo(14,-57,11,-41);g.lineTo(7,-48);g.quadraticCurveTo(-1,-45,-4,-51);g.quadraticCurveTo(-8,-44,-11,-43);g.fill();
- if(a.i%4===1)ellipse(-5,-58,5,4,hair);const eyeY=-42;ellipse(-4,eyeY,1.2,1.7,'#302e29');ellipse(4,eyeY,1.2,1.7,'#302e29');ellipse(0,-37,2.2,.8,'#a66d59');if(a.i%4===0){g.strokeStyle='#4c4741';g.lineWidth=.85;g.strokeRect(-7,-45,6,5);g.strokeRect(1,-45,6,5);line([-1,-43],[1,-43],'#4c4741')}
- if(relax&&!walk){if(a.i%3===0){rounded(9,-20+Math.sin(t*2)*3,7,10,2,'#e5a64d');line([13,-20],[15,-25],'#fff7df')}else if(a.i%3===1){ellipse(12,-17+Math.sin(t*2)*3,5,4,'#d9a36a')}else{rounded(9,-70,25,13,6,'#fffefa');g.fillStyle='#6e8273';g.font='10px system-ui';g.fillText('···',15,-61)}}
+ if(style==='bun')ellipse(-5,-58,5,4,hair);const eyeY=-42;if(!seated&&a.dir[0]+a.dir[1]<0){ellipse(0,-43,11,13,hair);}else{ellipse(-4,eyeY,1.2,1.7,'#302e29');ellipse(4,eyeY,1.2,1.7,'#302e29');ellipse(0,-37,2.2,.8,'#a66d59');}if(style==='glasses'&&a.dir[0]+a.dir[1]>=0){g.strokeStyle='#4c4741';g.lineWidth=.85;g.strokeRect(-7,-45,6,5);g.strokeRect(1,-45,6,5);line([-1,-43],[1,-43],'#4c4741')}
+ if(relax&&!walk){if(a.i%3===0){rounded(9,-20+Math.sin(t*2)*3,7,10,2,'#e5a64d');line([13,-20],[15,-25],'#fff7df')}else if(a.i%3===1){poly([[-14,-18],[0,-15],[14,-18],[14,-8],[0,-5],[-14,-8]],'#f7edda','#8d7659');line([0,-15],[0,-5],'#8d7659')}else{rounded(9,-70,25,13,6,'#fffefa');g.fillStyle='#6e8273';g.font='10px system-ui';g.fillText('···',15,-61)}}
  g.restore();}
- let raf=0,last=0,frameTime=0;function draw(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;frameTime=ms;g.clearRect(0,0,1100,720);
+ let raf=0,last=0,frameTime=0,hasOpened=false;function draw(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;frameTime=ms;g.clearRect(0,0,1100,720);
  // Warm architectural plinth and daylight, rather than tiled locker-room walls.
  prism(0,0,W,H,-10,10,'#eee6d8','#bcb3a6','#d4cbbf');
- poly([P(0,0),P(W,0),P(W,H),P(0,H)],'#f1e9dc');
+ poly([P(0,0),P(W,0),P(W,H),P(0,H)],'#f1e9dc');prism(22,18,1,1,-10,10,'#dfd7ca','#bcb3a6','#d4cbbf');
  for(let x=0;x<W;x++)for(let y=0;y<H;y++){const col=y<4?'#e8dccb':y>=13&&x>=7?'#eee8dd':(x+y)%2?'#f4efe6':'#f2ebe1';poly([P(x,y),P(x+1,y),P(x+1,y+1),P(x,y+1)],col,'#d9d0c540')}
  // Back glazing, sky and distant skyline.
  for(let x=0;x<W;x++){poly([P(x,0,0),P(x+1,0,0),P(x+1,0,75),P(x,0,75)],'#cee5ef','#f7f9f8');const hh=15+(x*19%37);poly([P(x+.15,0,0),P(x+.70,0,0),P(x+.70,0,hh),P(x+.15,0,hh)],'#accbdc88');line(P(x,0,0),P(x,0,76),'#f5f7f3',3)}
  for(let y=0;y<H;y++){poly([P(0,y,0),P(0,y+1,0),P(0,y+1,70),P(0,y,70)],'#d2e5eb','#f8faf8');line(P(0,y,0),P(0,y,70),'#f5f7f4',3)}
  line(P(0,0,76),P(W,0,76),'#f5f3eb',5);line(P(0,0,71),P(0,H,71),'#f5f3eb',5);
  for(const o of objects.filter(o=>o.kind==='rug'))poly([P(o.x,o.y),P(o.x+o.w,o.y),P(o.x+o.w,o.y+o.h),P(o.x,o.y+o.h)],'#e5dac7','#cabcaa');
- for(const [t,x,y] of [['PM office',2.8,3.7],['Owner office',8.5,3.7],['External PM',14.5,3.7],['Server room',1.1,10.6],['Planning',3.5,11.7],['Internal development',11,7.8],['External development',11,11.5],['Rest area',14,17.7],['Marketing',3,16.5],['Entrance / time-in',21,17.7]])label(t,x,y);
+ for(const [t,x,y] of [['PM office',2.8,3.7],['Owner office',8.5,3.7],['External PM',14.5,3.7],['PM · restricted servers',1.8,3.3],['Planning',3.5,11.7],['Internal development',11,7.8],['External development',11,11.5],['Rest area',14,17.7],['Marketing',3,16.5],['Entrance / time-in',21,17.7]])label(t,x,y);
  const scene=objects.filter(o=>o.kind!=='rug').map(o=>({d:o.x+o.y+(o.w+o.h)/2,fn:()=>furniture(o)}));
  for(const [,x,y] of [...stations,['owner',8,1]])scene.push({d:x+y+.8,fn:()=>chair(x,y)});
- const v=latest.current;
- if(!v.ready){for(const a of actors){a.present=false;a.arrived=false;a.route=[];a.replan=false;[a.x,a.y]=entrance;a.target=stations[a.i].slice(1);}}else{
- // One entrant at a time until all workers have reached their seats.
- if(!actors.some(a=>a.present&&!a.arrived)){const next=actors.find(a=>!a.present);if(next){next.present=true;next.target=stations[next.i].slice(1);next.route=pathfind(entrance,next.target)?.slice(1)||[];}}
- for(const a of actors){if(!a.present)continue;const s=v.states[a.id],fresh=v.connected&&freshAgent(s,v.infrastructure),working=fresh&&s.status==='working',queued=v.tasks.some(t=>t.agent===a.id&&t.status==='queued'),relax=actors.every(o=>o.arrived)&&fresh&&['idle','completed','review'].includes(s.status)&&!queued;
- const dest=relax?rest[a.i]:stations[a.i].slice(1);
- if(dest[0]!==a.target[0]||dest[1]!==a.target[1]){ // Finish the current grid edge before rerouting; never cut diagonally.
- a.target=dest;a.replan=true;
- }
- if((!a.route.length&&(a.x!==a.target[0]||a.y!==a.target[1]))||a.replan&&Number.isInteger(a.x)&&Number.isInteger(a.y)){a.route=pathfind([Math.round(a.x),Math.round(a.y)],a.target)?.slice(1)||[];a.replan=false}
- if(a.route.length){const p=a.route[0],dx=p[0]-a.x,dy=p[1]-a.y,len=Math.hypot(dx,dy),step=reduced?len:dt*3.0;a.dir=[Math.sign(dx),Math.sign(dy)];a.phase+=dt;if(len<=step){[a.x,a.y]=p;a.route.shift();if(a.replan){a.route=pathfind(p,a.target)?.slice(1)||[];a.replan=false}}else{a.x+=dx/len*step;a.y+=dy/len*step}}
- const seated=!a.route.length&&a.x===stations[a.i][1]&&a.y===stations[a.i][2];if(seated)a.arrived=true;
- scene.push({d:a.x+a.y+1,fn:()=>avatar(a,ms,seated,working&&seated,relax)});
- }
+ for(let i=0;i<rest.length;i++)if(i%3!==2){const [x,y]=rest[i];scene.push({d:x+y+.8,fn:()=>chair(x,y)});}
+ const v=latest.current,mode=attendanceMode(v.infrastructure||{},v.connected,hasOpened);
+ if(mode==='open')hasOpened=true;
+ // Serialize movement, reserve all other occupied tiles and finish each edge before replanning.
+ const occupiedFor=a=>actors.filter(o=>o!==a&&o.present).map(o=>[Math.round(o.x),Math.round(o.y)]);
+ let moving=actors.find(a=>a.present&&a.route.length);
+ for(const a of actors){
+  const s=v.states[a.id],fresh=v.connected&&freshAgent(s,v.infrastructure),working=mode==='open'&&fresh&&s.status==='working',queued=v.tasks.some(t=>t.agent===a.id&&t.status==='queued');
+  const relaxing=mode==='break'||(mode==='open'&&fresh&&['idle','completed','review'].includes(s.status)&&!queued);
+  const dest=mode==='closed'?outside:relaxing?rest[a.i]:stations[a.i].slice(1);
+  a.target=dest;
+  if(!a.present){if(mode!=='open'||moving)continue;const p=pathfind(outside,dest,occupiedFor(a));if(!p?.length)continue;[a.x,a.y]=outside;a.present=true;a.arrived=false;a.route=p.slice(1);moving=a;}
+  if(!moving&&(a.x!==dest[0]||a.y!==dest[1])){const p=pathfind([a.x,a.y],dest,occupiedFor(a));if(p?.length>1){a.route=p.slice(1);moving=a;}}
+  if(a===moving&&a.route.length){const p=a.route[0],dx=p[0]-a.x,dy=p[1]-a.y,len=Math.hypot(dx,dy),step=reduced?len:dt*3.5;a.dir=[Math.sign(dx),Math.sign(dy)];a.phase+=dt;if(len<=step){[a.x,a.y]=p;a.route.shift();if(a.route.length&&(a.route.at(-1)[0]!==dest[0]||a.route.at(-1)[1]!==dest[1]))a.route=[];}else{a.x+=dx/len*step;a.y+=dy/len*step;}}
+  if(!a.route.length&&a.x===outside[0]&&a.y===outside[1]&&mode==='closed'){a.present=false;a.arrived=false;continue;}
+  const deskSeated=!a.route.length&&a.x===stations[a.i][1]&&a.y===stations[a.i][2];
+  const atRest=!a.route.length&&a.x===rest[a.i][0]&&a.y===rest[a.i][1];
+  if(deskSeated){a.arrived=true;a.dir=[0,1];}
+  if(atRest){const colleague=actors.find(o=>o!==a&&o.present&&!o.route.length&&Math.abs(o.x-a.x)+Math.abs(o.y-a.y)<=2);a.dir=colleague?[Math.sign(colleague.x-a.x),Math.sign(colleague.y-a.y)]:[0,1];}
+  scene.push({d:a.x+a.y+1,fn:()=>avatar(a,ms,deskSeated,working&&deskSeated,atRest)});
  }
  scene.sort((a,b)=>a.d-b.d).forEach(o=>o.fn());raf=requestAnimationFrame(draw)}
  raf=requestAnimationFrame(draw);return()=>cancelAnimationFrame(raf);

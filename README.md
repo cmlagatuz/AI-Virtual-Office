@@ -47,3 +47,7 @@ The interface only treats a fresh authenticated working report as confirmed work
 
 React 19, Vite 8, Canvas 2D, Fastify 5, local JSON persistence and SSE. PostgreSQL, isolated execution, multi-user authentication, formal approval enforcement and deployment are not yet implemented. The current geometry is a custom reference-inspired illustration rather than a pixel-identical replica. Routing checks do not establish browser visual acceptance or crowd collision avoidance.
 
+
+## Owner decisions and infrastructure interruptions
+
+The task board and Approvals tab expose review items; Approve/Reject requires an explicitly configured OFFICE_OWNER_TOKEN and a reason. Decisions record task review only, not deployment permission. Set the token in the local server environment before startup. Workers visually move to the lounge on partial/unknown outages, and walk to the exit when both dependencies are unavailable. Initial offline remains empty. Avatar identities are shared between cards and Canvas. Movement is serialized to reserve occupied tiles; browser and full runtime verification remain outstanding.

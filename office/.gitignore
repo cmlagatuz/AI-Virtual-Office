@@ -1,0 +1,4 @@
+.office-data/
+node_modules/
+dist/
+.env

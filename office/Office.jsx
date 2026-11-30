@@ -20,11 +20,11 @@ export default function Office({states,connected,tasks=[]}){
  prism(x,y,w,d,22,4,'#d9ad80','#95623e','#b78153');
  for(let i=0;i<4;i++)line(P(x+.08,y+.13+i*.13,26),P(x+w-.08,y+.13+i*.13,26),'#bb936b55');
  // Open laptop: base, dark keyboard and tilted screen, mug and notebook.
- prism(x+.65,y+.20,.55,.36,26,1.4,'#c3cbd0','#71818c','#9ba8ae');
- poly([P(x+.65,y+.50,27),P(x+1.20,y+.50,27),P(x+1.20,y+.57,42),P(x+.65,y+.57,42)],'#47535b','#829098');
- poly([P(x+.69,y+.50,29),P(x+1.16,y+.50,29),P(x+1.16,y+.56,39),P(x+.69,y+.56,39)],'#a6c3ce');
- prism(x+.66,y+.22,.45,.16,28,.4,'#59666d');
- prism(x+1.34,y+.19,.18,.19,26,5,'#fffef5','#d4d4c9','#e6e2d7');
+ prism(x+1.02,y+.07,.55,.36,26,1.4,'#c3cbd0','#71818c','#9ba8ae');
+ poly([P(x+1.02,y+.37,27),P(x+1.57,y+.37,27),P(x+1.57,y+.44,42),P(x+1.02,y+.44,42)],'#47535b','#829098');
+ poly([P(x+1.06,y+.37,29),P(x+1.53,y+.37,29),P(x+1.53,y+.43,39),P(x+1.06,y+.43,39)],'#a6c3ce');
+ prism(x+1.06,y+.10,.45,.16,28,.4,'#59666d');
+ prism(x+.70,y+.42,.18,.19,26,5,'#fffef5','#d4d4c9','#e6e2d7');
  prism(x+.18,y+.2,.31,.33,26,1,'#f6eed6','#cabfa6','#d6ccbb');
  }
  function chair(x,y){shadow(x+.20,y+.24,.6,.55);prism(x+.43,y+.44,.13,.13,0,14,'#667074','#3b4448','#555f62');prism(x+.18,y+.20,.65,.61,14,4,'#53646b','#3e4a51','#42535b');prism(x+.19,y+.19,.65,.10,17,18,'#64757c','#3f4c54','#52616a')}
@@ -38,15 +38,15 @@ export default function Office({states,connected,tasks=[]}){
  if(o.kind==='counter'){prism(x+.08,y+.08,.83,h-.16,0,27,'#ece1d2','#a69987','#c1b29d');prism(x+.04,y+.05,.92,h-.1,27,3,'#fff5e7');prism(x+.2,y+.3,.45,.46,30,13,'#59696c','#344449','#758283');prism(x+.22,y+1.5,.35,.38,30,6,'#e9bb6b');}
  }
  function avatar(a,ms,seated,working,relax){const t=ms/1000,walk=a.route.length>0,cycle=walk?Math.sin(a.phase*11):0, [px,py]=P(a.x+.5,a.y+.5);const bob=walk?Math.abs(cycle)*2:0;
- ellipse(px,py+1,12,5,'#312d2221');g.save();g.translate(px,py-bob);
+ ellipse(px,py+1,12,5,'#312d2221');g.save();g.translate(px,py-bob);if(walk&&a.dir[0]-a.dir[1]<0)g.scale(-1,1);
  const base=seated?13:0;g.translate(0,-base);
  const skin=['#f0c5a5','#d9aa88','#e7b78f','#f4cfac'][a.i%4],shirt=palette[a.i%5],hair=['#342c28','#49332b','#302e2a'][a.i%3];
  // Articulated trouser legs, shoes, torso, shoulders, sleeves, hands.
  g.lineCap='round';g.lineWidth=5;g.strokeStyle='#344651';
- for(const s of [-1,1]){g.beginPath();g.moveTo(s*4,-13);g.lineTo(s*4+(walk?s*cycle*6:seated?5:0),seated?2:-5);g.lineTo(s*5+(walk?s*cycle*8:seated?8:0),seated?8:0);g.stroke();ellipse(s*5+(walk?s*cycle*8:seated?8:0),seated?8:0,4,2.7,'#293235')}
+ for(const s of [-1,1]){g.beginPath();g.moveTo(s*4,-13);g.lineTo(s*4+(walk?s*cycle*6:seated?-5:0),seated?2:-5);g.lineTo(s*5+(walk?s*cycle*8:seated?-8:0),seated?8:0);g.stroke();ellipse(s*5+(walk?s*cycle*8:seated?-8:0),seated?8:0,4,2.7,'#293235')}
  const grad=g.createLinearGradient(-12,-30,12,-12);grad.addColorStop(0,shirt);grad.addColorStop(1,'#243a45');rounded(-11,-32,22,22,7,grad);rounded(-4,-36,8,8,3,skin);
  let arm=working?Math.sin(t*9+a.i)*2:walk?cycle*7:0;
- for(const s of [-1,1]){g.strokeStyle=shirt;g.lineWidth=7;g.beginPath();g.moveTo(s*8,-28);g.lineTo(s*11,-20);g.stroke();g.strokeStyle=skin;g.lineWidth=5;g.beginPath();g.moveTo(s*11,-20);g.lineTo(s*9+(seated?5:0),-15+(s*arm));g.stroke()}
+ for(const s of [-1,1]){g.strokeStyle=shirt;g.lineWidth=7;g.beginPath();g.moveTo(s*8,-28);g.lineTo(seated?-7+s*4:s*11,-20);g.stroke();g.strokeStyle=skin;g.lineWidth=5;g.beginPath();g.moveTo(seated?-7+s*4:s*11,-20);g.lineTo(seated?-23+s*4:s*9+(walk?s*arm:0),seated?-13+s*arm:-15+(s*arm));g.stroke()}
  ellipse(0,-43,11,13,skin);ellipse(-10,-42,2.6,3.7,skin);ellipse(10,-42,2.6,3.7,skin);
  g.fillStyle=hair;g.beginPath();g.moveTo(-11,-43);g.quadraticCurveTo(-15,-59,0,-58);g.quadraticCurveTo(14,-57,11,-41);g.lineTo(7,-48);g.quadraticCurveTo(-1,-45,-4,-51);g.quadraticCurveTo(-8,-44,-11,-43);g.fill();
  if(a.i%4===1)ellipse(-5,-58,5,4,hair);const eyeY=-42;ellipse(-4,eyeY,1.2,1.7,'#302e29');ellipse(4,eyeY,1.2,1.7,'#302e29');ellipse(0,-37,2.2,.8,'#a66d59');if(a.i%4===0){g.strokeStyle='#4c4741';g.lineWidth=.85;g.strokeRect(-7,-45,6,5);g.strokeRect(1,-45,6,5);line([-1,-43],[1,-43],'#4c4741')}
@@ -70,8 +70,8 @@ export default function Office({states,connected,tasks=[]}){
  if(dest[0]!==a.target[0]||dest[1]!==a.target[1]){ // Finish the current grid edge before rerouting; never cut diagonally.
  a.target=dest;a.replan=true;
  }
- if(!a.route.length||a.replan&&Number.isInteger(a.x)&&Number.isInteger(a.y)){a.route=pathfind([Math.round(a.x),Math.round(a.y)],a.target)?.slice(1)||[];a.replan=false}
- if(a.route.length){const p=a.route[0],dx=p[0]-a.x,dy=p[1]-a.y,len=Math.hypot(dx,dy),step=reduced?len:dt*3.0;a.phase+=dt;if(len<=step){[a.x,a.y]=p;a.route.shift();if(a.replan){a.route=pathfind(p,a.target)?.slice(1)||[];a.replan=false}}else{a.x+=dx/len*step;a.y+=dy/len*step}}
+ if((!a.route.length&&(a.x!==a.target[0]||a.y!==a.target[1]))||a.replan&&Number.isInteger(a.x)&&Number.isInteger(a.y)){a.route=pathfind([Math.round(a.x),Math.round(a.y)],a.target)?.slice(1)||[];a.replan=false}
+ if(a.route.length){const p=a.route[0],dx=p[0]-a.x,dy=p[1]-a.y,len=Math.hypot(dx,dy),step=reduced?len:dt*3.0;a.dir=[Math.sign(dx),Math.sign(dy)];a.phase+=dt;if(len<=step){[a.x,a.y]=p;a.route.shift();if(a.replan){a.route=pathfind(p,a.target)?.slice(1)||[];a.replan=false}}else{a.x+=dx/len*step;a.y+=dy/len*step}}
  const seated=!a.route.length&&a.x===stations[a.i][1]&&a.y===stations[a.i][2];
  scene.push({d:a.x+a.y+1,fn:()=>avatar(a,ms,seated,working&&seated,relax)});
  }

@@ -11,7 +11,19 @@ A local-first, animated workspace for monitoring AI engineering teams. Register 
 - Persistent local project/task records and real-time Server-Sent Events (SSE).
 - Authenticated local agent event ingestion; stale reports become unconfirmed.
 
-## Quick start
+## Prerequisites and quick start
+
+Docker Desktop and a healthy local n8n container are required for visual office time-in and server power. See [the Windows setup tutorial](docs/SETUP.md) and the supplied [Docker Compose configuration](compose.yaml).
+
+From the repository root:
+
+```powershell
+docker info
+docker compose up -d
+docker compose ps
+```
+
+Then start the office:
 
 Requires Node.js compatible with Vite 8 (Node 22.12+ or supported newer release) and npm.
 
@@ -23,7 +35,7 @@ npm run dev
 
 Open **http://localhost:5173**. The server binds to loopback only; do not expose it publicly or via a tunnel. Local OS access is the trust boundary.
 
-Run routing regression checks with `node --test layout.test.mjs` from the office directory. Build the UI with `npm run build`.
+Run regression checks with `npm test` from the office directory. Build the UI with `npm run build`.
 
 ## Agent integration
 

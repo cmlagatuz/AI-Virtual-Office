@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {probe,initialHealth,effectiveHealth,reconcileHealth,freshAgent} from './infrastructure.mjs';
+import {entrance,stations,pathfind} from './layout.mjs';
+const command=async a=>a[0]==='info'?'28.0':a[0]==='inspect'?'true':'127.0.0.1:5678';
+const opts={container:'ai-office-n8n',port:5678,command,request:async()=>({status:200})};
+test('Docker missing fails closed',async()=>{const h=await probe({...opts,command:async()=>{throw Error('missing')}});assert.equal(h.ready,false);assert.equal(h.docker,'offline')});
+test('stopped container fails closed',async()=>{assert.equal((await probe({...opts,command:async a=>a[0]==='inspect'?'false':command(a)})).ready,false)});
+test('incorrect mapping fails closed',async()=>{assert.equal((await probe({...opts,command:async a=>a[0]==='port'?'0.0.0.0:5678':command(a)})).ready,false)});
+test('n8n readiness fails closed',async()=>{assert.equal((await probe({...opts,request:async()=>({status:503})})).ready,false)});
+test('ready only with both dependencies',async()=>{assert.equal((await probe(opts)).ready,true)});
+test('outage and stale health invalidate old telemetry',()=>{let h=reconcileHealth(initialHealth(),{ready:true,docker:'online',n8n:'online'},100);assert.equal(freshAgent({at:101},h,102),true);assert.equal(effectiveHealth(h,16000).ready,false);h=reconcileHealth(h,{ready:false},200);h=reconcileHealth(h,{ready:true},300);assert.equal(freshAgent({at:101},h,301),false);assert.equal(freshAgent({at:301},h,302),true)});
+for(const [id,x,y] of stations)test('entry route '+id,()=>assert.ok(pathfind(entrance,[x,y])?.length>1));

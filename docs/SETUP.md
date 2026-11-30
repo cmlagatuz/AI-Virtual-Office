@@ -1,0 +1,85 @@
+# Windows 11: Docker + n8n prerequisites
+
+The office can open before the infrastructure is ready, but it stays empty and server LEDs remain off. Docker must respond, the configured n8n container must be running with a loopback port mapping, and its readiness endpoint must return 200. These checks are automatic. After success, the office lights activate and workers visually time in one at a time. If a check fails or expires, workers disappear and the office closes; old agent telemetry is no longer accepted as current. No workflow is started automatically.
+
+## 1. Install Docker Desktop
+
+Download from https://docs.docker.com/desktop/setup/install/windows-install/ and review licensing for your organization. Docker Desktop includes Docker Compose. Choose WSL 2, restart Windows if requested, launch Docker Desktop and wait for the engine. If WSL needs installation or updating, open PowerShell as Administrator and run:
+
+```powershell
+wsl --install
+wsl --update
+```
+
+Restart if required. In a normal PowerShell window:
+
+```powershell
+docker info
+docker compose version
+```
+
+Do not continue if Docker reports a connection or engine error.
+
+## 2. Start n8n
+
+Download or check out this repository. Open its root folder in File Explorer, type powershell in the address bar and press Enter. The supplied compose.yaml pins the n8n image and stores its database and generated encryption key in a named Docker volume.
+
+```powershell
+docker compose config
+docker compose pull
+docker compose up -d
+docker compose ps
+Invoke-WebRequest http://127.0.0.1:5678/healthz/readiness
+```
+
+Open http://localhost:5678 and complete the first-run local owner account setup. Never publish credentials. The container port is bound only to localhost. Reference: https://docs.n8n.io/hosting/logging-monitoring/monitoring/
+
+### Existing n8n installation / port conflict
+
+Do not delete an existing container or volume. If it already listens on 5678, either use your existing local container with a verified 127.0.0.1 port mapping, or choose another port for this project. To use port 5679, run in the same PowerShell session:
+
+```powershell
+$env:OFFICE_N8N_PORT = "5679"
+docker compose up -d
+```
+
+To use an existing container called n8n instead of starting the supplied Compose stack:
+
+```powershell
+$env:OFFICE_N8N_CONTAINER = "n8n"
+docker port n8n 5678/tcp
+```
+
+The port must explicitly bind to 127.0.0.1, not 0.0.0.0. If not, back up and safely reconfigure your existing installation before using it. Set OFFICE_N8N_PORT to its mapped host port. Environment variables must be set in the shell that launches the office. Do not run a second instance against the same existing data directory.
+
+### Storage
+
+The default named volume lives in Docker Desktop's Linux disk image. To move Docker's data to another drive, use Docker Desktop Settings > Resources > Advanced > Disk image location where supported; this affects all Docker data, so back up first. A named volume is not an independent backup. Avoid moving an existing n8n data directory blindly or changing its encryption key. Never run docker compose down -v unless you intend to delete the volume.
+
+## 3. Start AI Virtual Office
+
+Install a Node version supported by Vite 8 (22.12+ in the 22.x line or a supported newer version, such as Node 24 LTS). From the repository root, in the same PowerShell session:
+
+```powershell
+cd office
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The Setup panel shows the actual Docker/n8n check results and check timestamp. The office periodically checks local readiness, not external model execution. Registration remains available offline, and directives can be queued, but agent reports are rejected while infrastructure is unavailable.
+
+## 4. Stop and troubleshoot
+
+From the repository root:
+
+```powershell
+docker compose logs --tail 50 n8n
+docker compose stop
+docker compose start
+```
+
+Use the logs locally; redact secrets before sharing. The office should automatically close after the next failed/expired check and reopen when both services recover. If you see an error about the node user, inspect the image and Docker Desktop's Linux container mode; do not run the container as root to bypass the issue.
+
+## 5. What is and is not connected
+
+The Compose configuration starts n8n and the office validates its readiness. n8n workflow import, provider authentication, task dispatch, execution isolation and per-agent heartbeats still require a supported adapter. Do not confuse n8n infrastructure readiness with a connected AI workforce. No paid service or autonomous workflow is enabled.

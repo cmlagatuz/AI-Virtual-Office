@@ -91,3 +91,17 @@ Set a strong local-only token before launching the office (PowerShell):
 $env:OFFICE_OWNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 ```
 Keep it private. Enter it when confirming a task approval or rejection. It is never saved in browser storage. This is a local single-owner prototype, not full RBAC.
+
+## First-run AI team wizard (new default)
+
+From the repository root, after Docker and n8n are ready, open PowerShell and run the following in one shell. Keep the generated values private; if you already have tokens configured, preserve them rather than rotating blindly.
+
+```powershell
+$env:OFFICE_OWNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:OFFICE_RUNNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+cd office
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Register the repository or local folder, configure all eleven providers/models and instruction limits, then download role-specific instructions. Use the Owner token to save settings. Configure n8n Header Auth with name Authorization and value Bearer followed by a space and the runner token. Import the workflow file from the wizard, attach that credential to the Office webhook, and publish locally. Click Verify authenticated n8n workflow, then Open AI Virtual Office. The office only receives real backend telemetry. The workflow acknowledges a directive without executing it; no paid model API or GitHub writer is included. The server serves only its explicitly listed application routes, not the working directory.

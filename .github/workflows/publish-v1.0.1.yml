@@ -1,0 +1,29 @@
+name: Publish authorized v1.0.1 release
+on:
+  push:
+    branches: ['release-publish/v1.0.1']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'cmlagatuz/AI-Virtual-Office' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Publish exact release checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: cmlagatuz/AI-Virtual-Office
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.1
+          target=1779f692e9c644f704241f449b8f83b73d7311c6
+          gh api "repos/$GH_REPO/commits/$target" --jq .sha | grep -Fx "$target"
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo 'Release or tag exists; refusing overwrite.'
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GH_REPO" --target "$target" --title 'AI Virtual Office v1.0.1' --notes 'Token retrieval guidance in setup Steps 4 and 5; optional private read-only phone monitoring, separate viewer credential and Windows launcher. Download Source code (zip). Preserve existing office/.env and office/.office-data before upgrading. See docs/PHONE-VIEW.md. CI: 116/116 tests passed on the merged feature source, including real loopback HTTP access checks. Actual Windows/Tailscale phone access remains to be verified by users. No public hosting or remote management enabled.' --latest
+          gh release view "$tag" --repo "$GH_REPO" --json url,tagName,isDraft,isPrerelease

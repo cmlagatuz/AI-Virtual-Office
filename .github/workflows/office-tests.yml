@@ -18,4 +18,10 @@ jobs:
           node --version
           node --check server.mjs
           node --check setup-client.js
-          node --test *.test.mjs
+          node --test $(find . -maxdepth 1 -name '*.test.mjs' ! -name 'server.integration.test.mjs' -print)
+      - name: Install application dependencies for integration test
+        working-directory: office
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Exercise actual Fastify startup and local HTTP API
+        working-directory: office
+        run: node --test server.integration.test.mjs

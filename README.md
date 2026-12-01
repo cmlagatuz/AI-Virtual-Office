@@ -69,3 +69,6 @@ Use `Start-Phone-Viewer.cmd` and private Tailscale Serve HTTPS to view the anima
 
 ## Real GitHub work handoff (development)
 Owner-authorized issue creation and verified worker PR evidence are available on the development branch. See [worker handoff](docs/GITHUB-WORKER.md). No private chat automation, merge, deployment or provider spending is enabled.
+
+## Owner-only approvals and n8n scheduling (development)
+Four approval actions, selected-project atomic batch decisions, n8n-triggered task processing, and built-in portable ngrok setup/credential retrieval. No paid provider calls or automatic merge/deployment. See docs/SETUP.md. Actual provider engineering is not yet autonomous.

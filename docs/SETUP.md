@@ -133,3 +133,7 @@ See [private phone viewing](PHONE-VIEW.md). The normal launcher remains local-on
 
 ## GitHub worker handoff
 See [GitHub worker handoff](GITHUB-WORKER.md) for real issue dispatch and PR evidence collection. This is a user-directed bridge, not autonomous execution.
+
+## Owner approval and zero-cost scheduler
+
+Use Approvals in the local office: Approve/Reject for one request, Approve All/Reject All for checked requests in the selected project. Decisions are atomic and never made by n8n. Import both the intake and scheduler JSON from Step 5. Use Start-Automated-Office.cmd or Start-Automated-Phone-Viewer.cmd, configure Header Auth for the scheduler with office/.automation-token (separate from intake/Owner/viewer tokens), manually test the tick and activate. No changes to Docker/n8n installations or paid services. The scheduler uses host.docker.internal:5175, loopback listener; Docker Desktop reachability must be verified. Do not widen the bind or tunnel it to work around restrictions. Each directive must be explicitly opted in to automation. GitHub tasks are dispatched and PRs discovered automatically; an authorized coding agent still must do the work. Optional local Ollama text analysis needs existing model, no-cloud configuration and OFFICE_LOCAL_INFERENCE=1. Step 6 has portable ngrok instructions, policy download, copy command, local viewer password reveal. Keep .env and token files private.

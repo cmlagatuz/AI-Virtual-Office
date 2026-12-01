@@ -20,7 +20,7 @@ export function viewerHTML(original){
  replace('AI execution requires authenticated runner evidence. No autonomous execution enabled.','Read-only monitoring. Project names and directive contents are hidden.');
  for(const id of ['settings','dispatch','prompt','local-run','github-handoff','github-reconcile','github-result']){const match=new RegExp('<button id="'+id+'"[^>]*>[^<]*</button>').exec(html);if(!match)throw Error('Viewer button not found: '+id);html=html.replace(match[0],'');}
  const employee=/<label>Assign to <select id="employee"[^>]*><\/select><\/label>/.exec(html);if(!employee)throw Error('Viewer employee control missing');html=html.replace(employee[0],'');
- replace('Runtime controls','Runtime status');replace('pending.map(t=>task(t,true))','pending.map(t=>task(t,false))');
+ replace('Runtime controls','Runtime status');replace('let approvalInteractive=true','let approvalInteractive=false');
  const start=html.indexOf("async function post(url,data,token)"),end=html.indexOf("for(const name of ['Office','Task board','Approvals','Organization'])",start);
  if(start<0||end<start)throw Error('Viewer control wiring missing');
  html=html.slice(0,start)+"$('view-all').onclick=()=>$('cards').scrollIntoView({behavior:'smooth',block:'start'});$('project').onchange=render;\n"+html.slice(end);

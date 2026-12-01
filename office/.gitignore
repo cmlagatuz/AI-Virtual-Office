@@ -4,3 +4,7 @@ dist/
 .env
 
 .viewer-token
+
+.automation-token
+policy.yml
+ngrok.exe

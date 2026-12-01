@@ -1,6 +1,6 @@
-# AI Virtual Office v1.0.0-preview.1
+# AI Virtual Office v1.0.0
 
-First Windows local acceptance-test package. This is a pre-release, not a production-ready autonomous AI workforce.
+First public distribution of AI Virtual Office. The Owner has authorized Version 1.0.0 for release with local installation, credentials, service availability and optional execution configured by each user. Release designation does not assert production qualification or support for unimplemented adapters.
 
 ## Install and start
 
@@ -22,8 +22,8 @@ See [SETUP.md](docs/SETUP.md). Preserve existing data and credentials; never sha
 - Project-specific employee/provider settings and character-bounded instruction files.
 - Local authenticated directive receipts and optional explicitly enabled metadata-only Ollama analysis.
 
-## Acceptance status
+## Verification and capability boundaries
 
 The preceding revision passed 13 isolated infrastructure/wizard assertions with mocked Docker and HTTP. Previous standalone demo and local-runner tests covered subsets of behavior. Actual Windows launcher execution, live Fastify startup, Docker/n8n workflow import and end-to-end browser integration have not been qualified. The imported workflow acknowledges directives; it does not invoke ChatGPT/Codex/Claude Code or write repositories. Provider choices are configuration only until authenticated execution adapters exist. No production deployment or automatic spending is enabled.
 
-Keep testing on a nonproduction project with no destructive permissions.
+Users are responsible for following the installation guide and authorizing only their own repositories, providers and execution permissions. Start with a nonproduction project and no destructive permissions. Never expose the local server or commit credentials.

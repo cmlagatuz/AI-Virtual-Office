@@ -1,6 +1,6 @@
 # AI Virtual Office
 
-**First test version: v1.0.0-preview.1** — [Release notes and quick start](RELEASE-NOTES.md).
+**Version 1.0.0 — first distribution** — [Release notes and quick start](RELEASE-NOTES.md).
 
 A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
@@ -17,31 +17,17 @@ Download [demo.html](demo.html) using GitHub's Raw/Download raw file control, sa
 - Persistent local project/task records and real-time Server-Sent Events (SSE).
 - Authenticated local agent event ingestion; stale reports become unconfirmed.
 
-## Prerequisites and quick start
+## Windows quick start
 
-Docker Desktop and a healthy local n8n container are required for visual office time-in and server power. See [the Windows setup tutorial](docs/SETUP.md) and the supplied [Docker Compose configuration](compose.yaml).
+1. Download the Version 1.0.0 source ZIP and extract it.
+2. Install Node.js 24 LTS if necessary.
+3. Double-click `Start-AI-Office.cmd`. It installs missing office dependencies and creates local configuration only if absent.
+4. Open **http://localhost:5173**. The wizard checks your existing Docker and n8n installation and skips installation when both are healthy.
+5. Complete project and employee configuration, download role instructions and import the n8n workflow directly from Step 5.
 
-From the repository root:
+See [installation guide](docs/SETUP.md) and [release notes](RELEASE-NOTES.md). If prerequisites are missing, follow the wizard. Do not reinstall or replace an existing container or volume. Each user supplies their own authorized credentials and configures their environment.
 
-```powershell
-docker info
-docker compose up -d
-docker compose ps
-```
-
-Then start the office:
-
-Requires Node.js compatible with Vite 8 (Node 22.12+ or supported newer release) and npm.
-
-```sh
-cd office
-npm install
-npm run dev
-```
-
-Open **http://localhost:5173**. The server binds to loopback only; do not expose it publicly or via a tunnel. Local OS access is the trust boundary.
-
-Run regression checks with `npm test` from the office directory. Build the UI with `npm run build`.
+The local server binds to loopback only. Do not expose it publicly or via a tunnel. Local OS access is the current trust boundary. Run regression checks using `npm test` from the office directory.
 
 ## Agent integration
 
@@ -76,4 +62,4 @@ Project setup now verifies read-only repository metadata or directory existence.
 
 Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).
 
-Windows quick start: extract the feature branch and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).
+Windows quick start: extract the Version 1.0.0 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).

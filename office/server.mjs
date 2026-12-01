@@ -84,7 +84,7 @@ const handoffBusy=new Set();
 app.post('/api/github-handoff',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project),c=t&&state.teams[t.project]?.[t.agent];
  if(req.body?.authorize!==true)return reply.code(403).send({error:'Explicit issue publication authorization required'});
- if(!t||!p||p.type!=='github'||!c||c.provider==='Unconfigured'||!state.verifiedProjects[t.project]||!t.receipt||t.status!=='queued'||t.handoff||activeLocal===id||handoffBusy.has(id)||!effectiveHealth(infrastructure).ready)return reply.code(409).send({error:'Choose a queued GitHub directive with an n8n receipt and healthy infrastructure'});
+ if(!t||!p||p.type!=='github'||!c||c.provider==='Unconfigured'||c.channel==='api'||!state.verifiedProjects[t.project]||!t.receipt||t.status!=='queued'||t.handoff||activeLocal===id||handoffBusy.has(id)||!effectiveHealth(infrastructure).ready)return reply.code(409).send({error:'Choose a queued Web-mode GitHub directive with an n8n receipt and healthy infrastructure'});
  handoffBusy.add(id);let reserved=false;
  try{const bridge=githubBridge(),plan=await bridge.prepare(p);await mutate(s=>{const x=s.tasks.find(x=>x.id===id);if(x.status!=='queued'||x.handoff||activeLocal===id||!s.verifiedProjects[t.project]||JSON.stringify(s.teams[t.project]?.[t.agent])!==JSON.stringify(c)||!effectiveHealth(infrastructure).ready)throw Error('Task no longer eligible');x.handoff={state:'pending',plan,at:new Date().toISOString()};});reserved=true;
  const issue=await bridge.create(plan,t,c,roleNames[t.agent]);await mutate(s=>{const x=s.tasks.find(x=>x.id===id);x.handoff={...x.handoff,state:'created',issue};});return {issue,executed:false};

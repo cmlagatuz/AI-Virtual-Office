@@ -1,7 +1,8 @@
 import Fastify from 'fastify';
 import {decideRequests} from './approvals.mjs';
+import {beginLocalEvidence,bindLocalResult} from './local-evidence.mjs';
 import {recoverInterrupted,closeLocalTask} from './task-lifecycle.mjs';
-import {dependencyIndex,dependencyState,dependenciesReady,validateDependencies} from './task-dependencies.mjs';
+import {dependencyIndex,dependencyState,dependenciesReady,validateDependencies,assertPersistedTasks} from './task-dependencies.mjs';
 import {recordOutcomes,recordLesson,employeeExperience} from './experience.mjs';
 import {createAutomationBridge,automationTick} from './automation-bridge.mjs';
 import {githubBridge} from './github-handoff.mjs';
@@ -19,6 +20,7 @@ await mkdir(home,{recursive:true,mode:0o700});
 const file=resolve(home,'state.json');
 let state={projects:[],tasks:[],agents:{},updatedAt:null};
 try{state=JSON.parse(await readFile(file,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+assertPersistedTasks(state);
 state.teams??={};state.verifiedProjects??={};
 if(recoverInterrupted(state)){state.updatedAt=new Date().toISOString();await writeFile(file+'.tmp',JSON.stringify(state),{mode:0o600});await rename(file+'.tmp',file);}
 const clients=new Set(), roles=['pm','ux','if','ib','iq','epm','ef','eb','eq','devops','marketing'];
@@ -29,7 +31,7 @@ function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(co
 async function refreshInfrastructure(){try{infrastructure=reconcileHealth(infrastructure,await probe());broadcast();}finally{if(!stopped)healthTimer=setTimeout(refreshInfrastructure,5000);}}
 app.addHook('onClose',async()=>{stopped=true;clearTimeout(healthTimer);});
 let chain=Promise.resolve();
-function mutate(fn){const job=chain.then(async()=>{const next=structuredClone(state);await fn(next);next.updatedAt=new Date().toISOString();await writeFile(file+'.tmp',JSON.stringify(next),{mode:0o600});await rename(file+'.tmp',file);state=next;broadcast();return snapshot()});chain=job.catch(()=>{});return job}
+function mutate(fn){const job=chain.then(async()=>{const next=structuredClone(state);await fn(next);assertPersistedTasks(next);next.updatedAt=new Date().toISOString();await writeFile(file+'.tmp',JSON.stringify(next),{mode:0o600});await rename(file+'.tmp',file);state=next;broadcast();return snapshot()});chain=job.catch(()=>{});return job}
 app.addHook('onRequest',async(req,reply)=>{if(!['localhost:'+port,'127.0.0.1:'+port,'[::1]:'+port].includes(req.headers.host))return reply.code(403).send({error:'Local host only'});if(req.method!=='GET'&&req.headers.origin&& !['http://localhost:'+port,'http://127.0.0.1:'+port].includes(req.headers.origin))return reply.code(403).send({error:'Invalid origin'});if(req.method!=='GET'&&!req.headers['content-type']?.startsWith('application/json'))return reply.code(415).send({error:'JSON required'})});
 app.get('/api/state',()=>snapshot());
 app.get('/api/events',(req,reply)=>{reply.hijack();reply.raw.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});clients.add(reply.raw);reply.raw.write('data: '+JSON.stringify(snapshot())+'\n\n');const t=setInterval(()=>reply.raw.write(': heartbeat\n\n'),15000);reply.raw.on('close',()=>{clearInterval(t);clients.delete(reply.raw)})});
@@ -74,11 +76,11 @@ app.post('/api/local-run',{preHandler:requireOwner},async(req,reply)=>{
  if(activeLocal||!t||!dependenciesReady(state.tasks,t)||!c||!p||c.provider!=='Ollama'||t.handoff||t.status!=='queued'||!t.receipt||!state.verifiedProjects[t.project])return reply.code(409).send({error:'Choose an acknowledged queued Ollama directive; only one local run at a time'});
  if(!effectiveHealth(infrastructure).ready)return reply.code(503).send({error:'Infrastructure unavailable'});
  activeLocal=t.id;let timer,controller=new AbortController(),begun=false;
- try{const metadata=await projectMetadata(p);await localModel(c.model);const epoch=effectiveHealth(infrastructure).readySince;await mutate(s=>{if(!effectiveHealth(infrastructure).ready||!s.verifiedProjects[t.project]||JSON.stringify(s.teams[t.project]?.[t.agent])!==JSON.stringify(c)||s.tasks.find(x=>x.id===t.id).status!=='queued'||!dependenciesReady(s.tasks,s.tasks.find(x=>x.id===t.id)))throw Error('Task no longer eligible');s.tasks.find(x=>x.id===t.id).status='working';s.agents[t.agent]={status:'working',task:t.id,at:Date.now()};});begun=true;
+ try{const metadata=await projectMetadata(p);await localModel(c.model);const epoch=effectiveHealth(infrastructure).readySince;await mutate(s=>{if(!effectiveHealth(infrastructure).ready||!s.verifiedProjects[t.project]||JSON.stringify(s.teams[t.project]?.[t.agent])!==JSON.stringify(c)||s.tasks.find(x=>x.id===t.id).status!=='queued'||!dependenciesReady(s.tasks,s.tasks.find(x=>x.id===t.id)))throw Error('Task no longer eligible');const x=s.tasks.find(x=>x.id===t.id);beginLocalEvidence(x,c.model);x.status='working';s.agents[t.agent]={status:'working',task:t.id,at:Date.now()};});begun=true;
  timer=setInterval(()=>{const h=effectiveHealth(infrastructure);if(!h.ready||h.readySince!==epoch)controller.abort();},500);
  const timeout=setTimeout(()=>controller.abort(),90000);let result;try{result=await inferLocal({model:c.model,title:t.title,role:roleNames[t.agent],metadata},{signal:controller.signal});}finally{clearTimeout(timeout);}
  if(controller.signal.aborted||!effectiveHealth(infrastructure).ready||effectiveHealth(infrastructure).readySince!==epoch)throw Error('Infrastructure interrupted');
- await mutate(s=>{const x=s.tasks.find(x=>x.id===t.id);if(x.status!=='working'||!effectiveHealth(infrastructure).ready||effectiveHealth(infrastructure).readySince!==epoch)throw Error('Task or infrastructure changed during run');x.result=result;x.status='review';s.agents[t.agent]={status:'review',task:t.id,at:Date.now()};});return {result};
+ await mutate(s=>{const x=s.tasks.find(x=>x.id===t.id);if(x.status!=='working'||!effectiveHealth(infrastructure).ready||effectiveHealth(infrastructure).readySince!==epoch)throw Error('Task or infrastructure changed during run');x.result=bindLocalResult(x,result);x.status='review';s.agents[t.agent]={status:'review',task:t.id,at:Date.now()};});return {result};
  }catch(e){if(begun)await mutate(s=>{const x=s.tasks.find(x=>x.id===t.id);if(x.status==='working'){x.status='blocked';x.blocker='Local inference interrupted or failed';s.agents[t.agent]={status:'blocked',task:t.id,at:Date.now()};}});return reply.code(503).send({error:'Local run failed; no repository changes made'});}finally{clearInterval(timer);activeLocal=null;}
 });
 const dispatching=new Set();

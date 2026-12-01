@@ -20,8 +20,8 @@ Download [demo.html](demo.html) using GitHub's Raw/Download raw file control, sa
 ## Windows quick start
 
 1. Download the Version 1.0.1 source ZIP and extract it.
-2. Install Node.js 24 LTS if necessary.
-3. Double-click `Start-AI-Office.cmd`. It installs missing office dependencies and creates local configuration only if absent.
+2. Install Node.js 24 LTS with bundled npm if necessary.
+3. Double-click `Start-AI-Office.cmd`. It installs office dependencies from the committed lockfile when needed and creates local configuration only if absent.
 4. Open **http://localhost:5173**. The wizard checks your existing Docker and n8n installation and skips installation when both are healthy.
 5. Complete project and employee configuration, download role instructions and import the n8n workflow directly from Step 5.
 
@@ -62,7 +62,7 @@ Project setup now verifies read-only repository metadata or directory existence.
 
 Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).
 
-Windows quick start: extract the Version 1.0.1 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).
+Windows quick start: extract the Version 1.0.1 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs or repairs office dependencies from the committed lockfile. See [setup guide](docs/SETUP.md).
 
 ## Private phone monitoring
 Use `Start-Phone-Viewer.cmd` and private Tailscale Serve HTTPS to view the animated office away from your PC. The viewer is opt-in, separately authenticated and read-only, with sensitive project and task contents omitted. See [phone setup](docs/PHONE-VIEW.md).
@@ -77,3 +77,7 @@ For no-admin remote monitoring, use the wizard's portable ngrok instructions and
 
 ## Employee profiles and learning (draft review branch)
 Step 3 selects providers and web/API channels with optional codenames; no character-limit field. Private experience records Owner decisions and attested correction lessons. Draft Markdown profiles and proposed worker retrieval remain inactive pending Claude and Owner review. See `employee-profiles/README.md` and `employee-profiles/PROVIDER-AND-LEARNING.md`. API selections do not grant provider access; cloud API execution remains blocked.
+
+## Reproducible setup (AIVO-002 draft)
+
+The office npm lockfile pins the resolved dependency graph without changing the existing package major-version ranges. Windows launchers use the locked installer, preserve existing configuration/data and reuse a verified previous install when possible. Use Node.js 24 LTS or Node.js 22.12+ within the 22.x line, with npm 10 or 11. See [setup](docs/SETUP.md) for the no-unlocked-fallback policy, qualification and troubleshooting. Node 26 migration and Owner-PC runtime acceptance remain separate work.

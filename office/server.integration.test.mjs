@@ -3,10 +3,10 @@ test('actual Fastify local office starts, gates credentials and records only Own
  const home=await mkdtemp(join(tmpdir(),'ai-office-http-')),owner='o'.repeat(64),runner='r'.repeat(64);
  const socket=createServer();await new Promise((r,j)=>{socket.once('error',j);socket.listen(0,'127.0.0.1',r)});const port=socket.address().port;await new Promise((r,j)=>socket.close(e=>e?j(e):r()));console.log('Reserved test port '+port);
  const task=(id,project,status='review')=>({id,project,agent:'pm',title:'Synthetic CI task',status,result:{kind:'local_model_text',text:'Synthetic evidence'},createdAt:new Date().toISOString()});
- const seed={projects:[{id:'p',name:'CI project',type:'github',source:'https://github.com/owner/repo'}],teams:{p:{pm:{provider:'ChatGPT',model:'fixture',limit:8000,mode:'manual'}}},verifiedProjects:{p:true},agents:{},tasks:[task('a','p'),task('b','p'),task('c','p','queued'),task('d','other')]};await writeFile(join(home,'state.json'),JSON.stringify(seed));
+ const seed={projects:[{id:'p',name:'CI project',type:'github',source:'https://github.com/owner/repo'}],teams:{p:{pm:{provider:'ChatGPT',model:'fixture',limit:8000,mode:'manual'}}},verifiedProjects:{p:true},agents:{},tasks:[task('a','p'),task('b','p'),task('c','p','queued'),task('d','other'),{...task('interrupted','p','working'),automation:true,receipt:{status:'received_not_executed'}},task('unused','p','queued')]};await writeFile(join(home,'state.json'),JSON.stringify(seed));
  const child=spawn(process.execPath,['server.mjs'],{cwd:process.cwd(),env:{...process.env,OFFICE_DATA:home,PORT:String(port),OFFICE_OWNER_TOKEN:owner,OFFICE_RUNNER_TOKEN:runner,OFFICE_PHONE_VIEW:'0',OFFICE_N8N_AUTOMATION:'0'},stdio:['ignore','pipe','pipe']});let log='';child.stdout.on('data',d=>log+=d);child.stderr.on('data',d=>log+=d);
  const url='http://127.0.0.1:'+port,request=(u,o={})=>fetch(u,{...o,signal:AbortSignal.timeout(2500),headers:{...o.headers,Connection:'close'}}),post=(path,data,token)=>request(url+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});
- try{let up=false;for(let i=0;i<30;i++){if(child.exitCode!==null)throw Error(log);try{if((await request(url+'/api/state')).ok){up=true;break}}catch{}await delay(100)}assert.ok(up,log);console.log('Server responding');
+ try{let up=false;for(let i=0;i<30;i++){if(child.exitCode!==null)throw Error(log);try{if((await request(url+'/api/state')).ok){up=true;break}}catch{}await delay(100)}assert.ok(up,log);console.log('Server responding');const recovered=JSON.parse(await readFile(join(home,'state.json'),'utf8'));assert.equal(recovered.tasks.find(t=>t.id==='interrupted').status,'blocked');assert.equal(recovered.tasks.find(t=>t.id==='interrupted').automation,false);
  const html=await (await request(url)).text();assert.ok(html.includes('Approve All'));assert.ok(html.includes('Reject All'));assert.ok(html.includes('data-select-approval'));
  console.log('Office HTML verified');const setup=await (await request(url+'/setup')).text();assert.ok(setup.includes('Reveal viewer password'));assert.ok(setup.includes('Download n8n automation workflow JSON'));assert.ok(setup.includes('portable ngrok'));assert.ok(setup.includes('Employee provider and identity'));assert.ok(setup.includes('Employee experience journal'));assert.ok(!setup.includes('Save provider settings'));
  console.log('Setup HTML verified');assert.equal((await post('/api/local-credential',{kind:'runner'})).status,401);const cred=await post('/api/local-credential',{kind:'runner'},owner);assert.equal(cred.status,200);assert.equal(cred.headers.get('cache-control'),'no-store');assert.equal((await cred.json()).value,runner);
@@ -15,8 +15,16 @@ test('actual Fastify local office starts, gates credentials and records only Own
  assert.equal((await post('/api/decisions',{...body,tasks:['a','c']},owner)).status,409);
  assert.equal(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks[0].status,'review');
  assert.equal((await post('/api/decisions',body,owner)).status,200);
- assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.map(t=>t.status),['approved','approved','queued','review']);
+ assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.map(t=>t.status),['approved','approved','queued','review','blocked','queued']);
  assert.equal((await post('/api/decisions',body,owner)).status,409);const memory=await post('/api/experience',{project:'p',role:'pm'},owner);assert.equal(memory.status,200);assert.equal((await memory.json()).records.length,2);assert.equal((await post('/api/experience',{project:'p',role:'pm'},runner)).status,401);assert.equal((await (await request(url+'/api/state')).json()).experience,undefined);
+ const close={project:'p',task:'interrupted',reason:'Reconciled fixture',confirmedStopped:true};
+ assert.equal((await post('/api/task-close',close,runner)).status,401);
+ assert.equal((await post('/api/task-close',{...close,project:'other'},owner)).status,409);
+ assert.equal((await post('/api/task-close',{...close,confirmedStopped:false},owner)).status,409);
+ const closed=await post('/api/task-close',close,owner);assert.equal(closed.status,200);assert.deepEqual(await closed.json(),{closed:true,remoteCancelled:false});
+ assert.equal((await post('/api/task-close',close,owner)).status,409);
+ assert.equal((await post('/api/task-close',{project:'p',task:'unused',reason:'Not needed'},owner)).status,200);
+ assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.slice(-2).map(t=>t.status),['cancelled','cancelled']);
  assert.equal((await request(url+'/.env')).status,404);
  }finally{child.kill('SIGKILL');await Promise.race([new Promise(r=>{if(child.exitCode!==null||child.signalCode!==null)r();else child.once('exit',r)}),delay(2000)]);child.stdout.destroy();child.stderr.destroy();child.unref();await rm(home,{recursive:true,force:true});console.log(log);}
 });

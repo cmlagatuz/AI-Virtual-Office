@@ -1,0 +1,33 @@
+name: Publish authorized v1.0.0 release
+on:
+  push:
+    branches: ['release-publish/v1.0.0']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'cmlagatuz/AI-Virtual-Office' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Publish immutable source checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: cmlagatuz/AI-Virtual-Office
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.0
+          target=d74507a8d91b6e590bc7f96474203e73a5ea8af8
+          gh api "repos/$GH_REPO/commits/$target" --jq .sha | grep -Fx "$target"
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo 'Tag already exists; refusing to overwrite.'
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GH_REPO" --target "$target" --title 'AI Virtual Office v1.0.0' --notes 'First public distribution, authorized by the Owner. Download Source code (zip), extract it and run Start-AI-Office.cmd. Follow the installation wizard. Existing healthy Docker and n8n are detected automatically. Step 5 downloads the workflow. See RELEASE-NOTES.md and docs/SETUP.md for requirements and limitations. The workflow provides authenticated directive receipts, not autonomous repository-writing agents. Local runtime verification and provider configuration are user-dependent.' --latest
+          gh release view "$tag" --repo "$GH_REPO" --json url,tagName,isDraft,isPrerelease

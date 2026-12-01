@@ -22,5 +22,7 @@ export function recordLesson(state,{project,role,rejectedTask,correctionTask,cat
 }
 export function employeeExperience(state,project,role){
  if(!state.projects.some(p=>p.id===project)||!roleIds.has(role))throw bad('Unknown project or employee',404);
- return (state.experience||[]).filter(e=>e.project===project&&e.role===role).slice(-100);
+ // Retain all visible lessons; window only decision/history entries, without crossing project or role boundaries.
+ const mine=(state.experience||[]).filter(e=>e.project===project&&e.role===role),recent=new Set(mine.filter(e=>e.kind!=='lesson').slice(-100));
+ return mine.filter(e=>e.kind==='lesson'||recent.has(e));
 }

@@ -1,0 +1,4 @@
+# Local portable tunnel files; never commit credentials or policy identity.
+/ngrok.exe
+/policy.yml
+/.ngrok*

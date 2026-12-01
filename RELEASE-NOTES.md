@@ -1,3 +1,7 @@
+# AI Virtual Office 1.1.0-preview.1 — execution workflow candidate
+
+Includes atomic individual and selected-batch Owner approvals, n8n-triggered GitHub issue dispatch and PR reconciliation, optional existing local Ollama text analysis, workflow downloads, local credential reveal and guided portable ngrok setup/launcher. No automatic paid provider calls or GitHub merges. Coding-worker invocation still requires a separately authorized worker; GitHub issue creation alone does not execute AI. Windows/Docker/n8n integration remains to be tested. Preserve existing configuration and data.
+
 # AI Virtual Office v1.0.1
 
 Patch release: visible Owner and n8n runner token guidance, optional private phone monitoring, separate read-only viewer and Windows launcher. Preserve existing .env and project data when upgrading. For mobile setup see [PHONE-VIEW.md](docs/PHONE-VIEW.md). This does not add autonomous provider execution, public hosting or remote control. Actual phone/tailnet verification remains user-dependent.

@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validatePolicy} from './ngrok-local.mjs';
+const policy=['on_http_request:','  - actions:','      - type: oauth','        config:','          provider: google','  - expressions:','      - '+JSON.stringify("!(actions.ngrok.oauth.identity.email in ['owner@example.com'])"),'    actions:','      - type: deny','        config:','          status_code: 403',''].join('\n');
+test('only wizard-generated restricted ngrok policy accepted',()=>{assert.equal(validatePolicy(policy),'owner@example.com');for(const x of ['',policy.replace('403','200'),policy.replace('type: oauth','type: deny'),policy.replace('owner@example.com','*'),policy+'extra: true'])assert.throws(()=>validatePolicy(x));});

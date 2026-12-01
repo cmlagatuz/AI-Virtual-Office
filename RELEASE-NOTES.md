@@ -1,3 +1,7 @@
+# AI Virtual Office v1.0.1
+
+Patch release: visible Owner and n8n runner token guidance, optional private phone monitoring, separate read-only viewer and Windows launcher. Preserve existing .env and project data when upgrading. For mobile setup see [PHONE-VIEW.md](docs/PHONE-VIEW.md). This does not add autonomous provider execution, public hosting or remote control. Actual phone/tailnet verification remains user-dependent.
+
 # AI Virtual Office v1.0.0
 
 First public distribution of AI Virtual Office. The Owner has authorized Version 1.0.0 for release with local installation, credentials, service availability and optional execution configured by each user. Release designation does not assert production qualification or support for unimplemented adapters.

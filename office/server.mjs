@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import {createViewer,viewerHTML} from './viewer.mjs';
 import {projectMetadata,localModel,inferLocal} from './local-runner.mjs';
 import {liveHTML} from './live-html.mjs';
 import {roles as roleNames,validateTeam,instructions} from './team-config.mjs';
@@ -38,7 +39,8 @@ app.post('/api/decisions',async(req,reply)=>{
 });
 function owner(req){const token=process.env.OFFICE_OWNER_TOKEN||'',a=req.headers.authorization||'',b='Bearer '+token;return Boolean(token&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b)))}
 function requireOwner(req,reply){if(!owner(req))return reply.code(401).send({error:'Owner token required'});}
-const livePage=liveHTML(await readFile(new URL('../demo.html',import.meta.url),'utf8'));
+const originalOffice=await readFile(new URL('../demo.html',import.meta.url),'utf8');
+const livePage=liveHTML(originalOffice);
 app.get('/',(req,reply)=>Object.keys(state.verifiedProjects).length?reply.type('text/html').send(livePage):reply.redirect('/setup'));
 app.get('/setup',async(req,reply)=>reply.type('text/html').send(await readFile(new URL('./setup.html',import.meta.url),'utf8')));
 app.get('/api/workflow',async(req,reply)=>reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="ai-office-workflow.json"').type('application/json').send(await readFile(new URL('../n8n/ai-office-workflow.json',import.meta.url),'utf8')));
@@ -70,4 +72,11 @@ app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{const id=r
 // Serve only explicitly authorized public application modules; do not expose the data directory.
 for(const name of ['setup-client.js','team-config.mjs','wizard-health.mjs'])app.get('/'+name,async(req,reply)=>reply.type('application/javascript').send(await readFile(new URL('./'+name,import.meta.url),'utf8')));
 app.setNotFoundHandler((req,reply)=>reply.code(404).send({error:'Not found'}));
+let phoneViewer;app.addHook('onClose',async()=>{if(phoneViewer?.listening){phoneViewer.closeAllConnections();await new Promise(r=>phoneViewer.close(r));}});
 await app.listen({host:'127.0.0.1',port});console.log('Office: http://localhost:'+port);void refreshInfrastructure();
+if(process.env.OFFICE_PHONE_VIEW==='1'){
+ try{const token=(await readFile(new URL('./.viewer-token',import.meta.url),'utf8')).trim();
+ if([process.env.OFFICE_OWNER_TOKEN,process.env.OFFICE_RUNNER_TOKEN,process.env.OFFICE_AGENT_EVENT_TOKEN].includes(token))throw Error('Viewer token must be separate');
+ const viewer=phoneViewer=createViewer({token,html:viewerHTML(originalOffice),snapshot});viewer.on('error',e=>console.error('Phone viewer unavailable: '+e.code));viewer.listen(5174,'127.0.0.1',()=>console.log('Private read-only viewer: http://127.0.0.1:5174 (share only via Tailscale Serve)'));
+ }catch(e){console.error('Phone viewer not started: '+e.message);}
+}

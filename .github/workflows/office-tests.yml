@@ -1,0 +1,21 @@
+name: Office regression tests
+on:
+  push:
+    branches: [main, feature/phone-view-v1.0.1]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run dependency-free regression tests
+        working-directory: office
+        run: |
+          node --version
+          node --check server.mjs
+          node --check setup-client.js
+          node --test *.test.mjs

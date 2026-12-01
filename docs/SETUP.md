@@ -127,3 +127,6 @@ Download the feature branch ZIP, extract it to a new folder, and double-click `S
 ### Finding the two setup tokens in Windows
 
 After running `Start-AI-Office.cmd`, open the extracted application folder, then `office`, and open `.env` in Notepad (not `.env.example`). In File Explorer, enable View → Show → Hidden items and File name extensions if necessary. Copy only the value after `OFFICE_OWNER_TOKEN=` for wizard Step 4. In Step 5, create n8n Header Auth with the name `Authorization` and value `Bearer ` followed by the distinct value after `OFFICE_RUNNER_TOKEN=`. Do not share the file or either token. The launcher creates `.env` if missing and preserves existing files. If a token is blank, set a unique random value and restart the server. An existing environment variable overrides the file.
+
+## Phone access
+See [private phone viewing](PHONE-VIEW.md). The normal launcher remains local-only; the optional phone launcher starts a separate read-only port with its own password.

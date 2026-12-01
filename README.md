@@ -1,6 +1,6 @@
 # AI Virtual Office
 
-**Version 1.0.0 — first distribution** — [Release notes and quick start](RELEASE-NOTES.md).
+**Version 1.0.1** — [Release notes and quick start](RELEASE-NOTES.md).
 
 A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
@@ -19,7 +19,7 @@ Download [demo.html](demo.html) using GitHub's Raw/Download raw file control, sa
 
 ## Windows quick start
 
-1. Download the Version 1.0.0 source ZIP and extract it.
+1. Download the Version 1.0.1 source ZIP and extract it.
 2. Install Node.js 24 LTS if necessary.
 3. Double-click `Start-AI-Office.cmd`. It installs missing office dependencies and creates local configuration only if absent.
 4. Open **http://localhost:5173**. The wizard checks your existing Docker and n8n installation and skips installation when both are healthy.
@@ -62,4 +62,7 @@ Project setup now verifies read-only repository metadata or directory existence.
 
 Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).
 
-Windows quick start: extract the Version 1.0.0 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).
+Windows quick start: extract the Version 1.0.1 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).
+
+## Private phone monitoring
+Use `Start-Phone-Viewer.cmd` and private Tailscale Serve HTTPS to view the animated office away from your PC. The viewer is opt-in, separately authenticated and read-only, with sensitive project and task contents omitted. See [phone setup](docs/PHONE-VIEW.md).

@@ -14,7 +14,8 @@ export function viewerSnapshot(s){
 export function viewerHTML(original){
  let html=liveHTML(original);
  const replace=(a,b)=>{if(!html.includes(a))throw Error('Viewer transformation missing: '+a.slice(0,80));html=html.replace(a,b);};
- replace(/<section class="action-row">[\s\S]*?<\/section>/.exec(html)?.[0]||'__missing__','<section class="action-row"><strong>Private phone viewer · Read only</strong></section>');
+ for(const id of ['register-project','assign']){const match=new RegExp('<button id="'+id+'"[^>]*>[\\s\\S]*?</button>').exec(html);if(!match)throw Error('Viewer button missing: '+id);html=html.replace(match[0],'');}
+ replace('<section class="action-row">','<section class="action-row"><strong>Private phone viewer · Read only</strong>');
  replace('Live local office','Private live office');
  replace('AI execution requires authenticated runner evidence. No autonomous execution enabled.','Read-only monitoring. Project names and directive contents are hidden.');
  for(const id of ['settings','dispatch','prompt','local-run']){const match=new RegExp('<button id="'+id+'"[^>]*>[^<]*</button>').exec(html);if(!match)throw Error('Viewer button not found: '+id);html=html.replace(match[0],'');}

@@ -73,3 +73,5 @@ Project setup now verifies read-only repository metadata or directory existence.
 ## Existing Docker/n8n installation
 
 Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).
+
+Windows quick start: extract the feature branch and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).

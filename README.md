@@ -69,3 +69,7 @@ Before launching the server, set distinct strong local `OFFICE_OWNER_TOKEN` and 
 The six-step wizard supports a bulk model default and independent overrides. For persistent local settings, copy `office/.env.example` to `office/.env` and configure unique tokens. Existing environment variables take precedence.
 
 Project setup now verifies read-only repository metadata or directory existence. Optional explicitly enabled Ollama analysis uses only local metadata, a bounded model request and Owner approval; it does not modify files, run tools or automatically install models. Other AI integrations remain manual. See docs/SETUP.md.
+
+## Existing Docker/n8n installation
+
+Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).

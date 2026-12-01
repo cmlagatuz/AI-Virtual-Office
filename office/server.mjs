@@ -41,7 +41,7 @@ function requireOwner(req,reply){if(!owner(req))return reply.code(401).send({err
 const livePage=liveHTML(await readFile(new URL('../demo.html',import.meta.url),'utf8'));
 app.get('/',(req,reply)=>Object.keys(state.verifiedProjects).length?reply.type('text/html').send(livePage):reply.redirect('/setup'));
 app.get('/setup',async(req,reply)=>reply.type('text/html').send(await readFile(new URL('./setup.html',import.meta.url),'utf8')));
-app.get('/api/workflow',async(req,reply)=>reply.header('Content-Disposition','attachment; filename="ai-office-workflow.json"').type('application/json').send(await readFile(new URL('../n8n/ai-office-workflow.json',import.meta.url),'utf8')));
+app.get('/api/workflow',async(req,reply)=>reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="ai-office-workflow.json"').type('application/json').send(await readFile(new URL('../n8n/ai-office-workflow.json',import.meta.url),'utf8')));
 app.get('/api/instructions',(req,reply)=>{const {project,agent}=req.query;const p=state.projects.find(x=>x.id===project),c=state.teams[project]?.[agent];if(!p||!Object.hasOwn(roleNames,agent)||!c)return reply.code(404).send({error:'Unknown project or employee'});return reply.header('Content-Disposition','attachment; filename="'+agent+'-instructions.txt"').type('text/plain').send(instructions(p,agent,c));});
 app.post('/api/team',{preHandler:requireOwner},async(req,reply)=>{
  const {project,team}=req.body||{},p=state.projects.find(x=>x.id===project);if(!p)return reply.code(404).send({error:'Unknown project'});let config;
@@ -68,6 +68,6 @@ app.post('/api/local-run',{preHandler:requireOwner},async(req,reply)=>{
 const dispatching=new Set();
 app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{const id=req.body?.task,t=state.tasks.find(t=>t.id===id);if(!t||t.status!=='queued'||t.receipt||dispatching.has(id))return reply.code(409).send({error:'Task not eligible'});const c=state.teams[t.project]?.[t.agent];if(!state.verifiedProjects[t.project]||!c)return reply.code(400).send({error:'Employee not configured'});dispatching.add(id);try{await callWorkflow({kind:'directive',taskId:id,agent:t.agent,provider:c.provider,model:c.model,title:t.title});await mutate(s=>{const x=s.tasks.find(t=>t.id===id);x.receipt={at:new Date().toISOString(),status:'received_not_executed'};});return {received:true,executed:false};}catch(e){return reply.code(503).send({error:e.message})}finally{dispatching.delete(id)}});
 // Serve only explicitly authorized public application modules; do not expose the data directory.
-for(const name of ['setup-client.js','team-config.mjs'])app.get('/'+name,async(req,reply)=>reply.type('application/javascript').send(await readFile(new URL('./'+name,import.meta.url),'utf8')));
+for(const name of ['setup-client.js','team-config.mjs','wizard-health.mjs'])app.get('/'+name,async(req,reply)=>reply.type('application/javascript').send(await readFile(new URL('./'+name,import.meta.url),'utf8')));
 app.setNotFoundHandler((req,reply)=>reply.code(404).send({error:'Not found'}));
 await app.listen({host:'127.0.0.1',port});console.log('Office: http://localhost:'+port);void refreshInfrastructure();

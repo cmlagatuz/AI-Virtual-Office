@@ -21,7 +21,7 @@ test('result must be produced for an existing current local metadata attempt, ne
  assert.ok(bindLocalResult(t,raw).binding.digest);
 });
 test('approval rejects wrong or missing binding and invalid decision time; rejection stays available',()=>{
- for(const change of [t=>delete t.localRun,t=>delete t.result.binding,t=>t.result.binding.taskId='x',t=>t.result.text=' ',t=>t.evidence={kind:'unknown'},t=>t.decision={}]){
+ for(const change of [t=>delete t.localRun,t=>t.localRun.attemptId={toString:null},t=>delete t.result.binding,t=>t.result.binding.taskId='x',t=>t.result.text=' ',t=>t.evidence={kind:'unknown'},t=>t.decision={}]){
   const t=reviewTask('a');change(t);const s={tasks:[t]},before=structuredClone(s);assert.throws(()=>decideRequests(s,{project:'p',tasks:['a'],decision:'approve'},DECISION),{statusCode:409});assert.deepEqual(s,before);
  }
  const t=reviewTask('a');for(const at of ['not-a-date',START])assert.throws(()=>decideRequests({tasks:[t]},{project:'p',tasks:['a'],decision:'approve'},at),{statusCode:409});

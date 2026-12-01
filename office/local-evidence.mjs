@@ -16,7 +16,7 @@ const identity=t=>({version,taskId:t.id,projectId:t.project,agent:t.agent,titleD
 function runOK(t){
  if(!taskOK(t)||!exclusive(t))return false;
  const a=t.localRun;
- return exact(a,['version','taskId','projectId','agent','titleDigest','attemptId','model','startedAt'])&&Object.entries(identity(t)).every(([k,v])=>a[k]===v)&&uuid.test(a.attemptId)&&typeof a.attemptId==='string'&&model(a.model)&&timestamp(a.startedAt);
+ return exact(a,['version','taskId','projectId','agent','titleDigest','attemptId','model','startedAt'])&&Object.entries(identity(t)).every(([k,v])=>a[k]===v)&&typeof a.attemptId==='string'&&uuid.test(a.attemptId)&&model(a.model)&&timestamp(a.startedAt);
 }
 export function beginLocalEvidence(t,selectedModel,now=new Date().toISOString(),attemptId=randomUUID()){
  if(!taskOK(t)||!exclusive(t)||t.status!=='queued'||t.localRun!==undefined||t.result!==undefined||t.decision!==undefined||!model(selectedModel)||!timestamp(now)||typeof attemptId!=='string'||!uuid.test(attemptId))throw Error('Invalid or ambiguous local evidence attempt');

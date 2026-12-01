@@ -3,25 +3,44 @@ on:
   push:
     branches: [main, feature/phone-view-v1.0.1, feature/employee-profile-review]
   pull_request:
-    branches: [main, feature/employee-profile-review, review/claude-stabilization]
+    branches: [main, feature/employee-profile-review, review/claude-stabilization, feature/dependency-workflows]
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: office
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
       - name: Run dependency-free regression tests
-        working-directory: office
         run: |
           node --version
+          npm --version
           node --check server.mjs
           node --check setup-client.js
           node --test $(find . -maxdepth 1 -name '*.test.mjs' ! -name 'server.integration.test.mjs' -print)
-      - name: Install application dependencies for integration test
-        working-directory: office
-        run: npm install --ignore-scripts --no-audit --no-fund
+      # Temporary, review-only lockfile acquisition on this exact same-repository child.
+      # Remove this step once the generated lockfile has been committed.
+      - name: Generate candidate lockfile for ORION review
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/aivo-002-reproducible-install'
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            node --input-type=module -e "import {readFileSync} from 'node:fs'; const s=readFileSync('package-lock.json','utf8'); for (let i=0;i<s.length;i+=1500) console.log('ORION_LOCK_CHUNK:'+JSON.stringify(s.slice(i,i+1500))); console.log('ORION_LOCK_END:'+s.length)"
+          fi
+      - name: Install application dependencies from lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Exercise actual Fastify startup and local HTTP API
-        working-directory: office
         run: node --test server.integration.test.mjs
+      - name: Build application
+        run: npm run build
+      - name: Confirm lockfile unchanged
+        run: git diff --exit-code -- package.json package-lock.json

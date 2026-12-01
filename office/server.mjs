@@ -20,7 +20,7 @@ state.teams??={};state.verifiedProjects??={};
 const clients=new Set(), roles=['pm','ux','if','ib','iq','epm','ef','eb','eq','devops','marketing'];
 let infrastructure=initialHealth(), healthTimer, stopped=false;
 let automationStatus={enabled:false,lastTick:null,message:'n8n scheduler not connected'};
-const snapshot=()=>({...state,automationStatus,infrastructure:effectiveHealth(infrastructure),serverTime:Date.now()});
+const snapshot=()=>({...state,automationStatus:automationStatus.lastTick&&Date.now()-automationStatus.lastTick>150000?{...automationStatus,message:'n8n scheduler heartbeat expired'}:automationStatus,infrastructure:effectiveHealth(infrastructure),serverTime:Date.now()});
 function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(const c of clients){if(c.destroyed||c.writableLength>1024*1024){c.destroy();clients.delete(c);}else c.write(msg);}}
 async function refreshInfrastructure(){try{infrastructure=reconcileHealth(infrastructure,await probe());broadcast();}finally{if(!stopped)healthTimer=setTimeout(refreshInfrastructure,5000);}}
 app.addHook('onClose',async()=>{stopped=true;clearTimeout(healthTimer);});
@@ -34,12 +34,14 @@ app.post('/api/tasks',{preHandler:requireOwner},async(req,reply)=>{const {projec
 app.post('/api/agent-event',async(req,reply)=>{const token=process.env.OFFICE_AGENT_EVENT_TOKEN||'', supplied=req.headers.authorization||'';const expected='Bearer '+token;if(!token||token===process.env.OFFICE_RUNNER_TOKEN||token===process.env.OFFICE_OWNER_TOKEN||Buffer.byteLength(supplied)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return reply.code(401).send({error:'Runner authentication required'});if(!effectiveHealth(infrastructure).ready)return reply.code(503).send({error:'Docker and n8n must be ready'});const {agent,task,status}=req.body||{};if(!roles.includes(agent)||!['working','completed','blocked','review','idle'].includes(status)||((status!=='idle'||task)&&!state.tasks.some(t=>t.id===task&&t.agent===agent)))return reply.code(400).send({error:'Invalid event'});return mutate(s=>{if(!effectiveHealth(infrastructure).ready)throw Object.assign(Error('Infrastructure unavailable'),{statusCode:503});const t=s.tasks.find(t=>t.id===task&&t.agent===agent);if(t&&t.handoff)throw Object.assign(Error('GitHub handoff requires verified PR evidence'),{statusCode:409});if(t&&activeLocal===t.id)throw Object.assign(Error('Local runner owns this task'),{statusCode:409});if(t&&['completed','review','approved','rejected'].includes(t.status))throw Object.assign(Error('Task already submitted or decided'),{statusCode:409});if(t&&status==='idle')throw Object.assign(Error('Idle reports must not reference a task'),{statusCode:400});const next=status==='completed'?'review':status;if(t)t.status=next;s.agents[agent]={status:next,task:task||null,at:Date.now()}})});
 // Records an Owner task decision only; never triggers deployment or execution.
 app.post('/api/decisions',{preHandler:requireOwner},async(req,reply)=>{
- const {project,tasks,decision}=req.body||{};
+ const {project,tasks,decision}=req.body||{},expectedHeads=new Map();
+ // Validate the entire selection before any external requests.
+ try{decideRequests(structuredClone(state),{project,tasks,decision});}catch(e){return reply.code(e.statusCode||400).send({error:e.message});}
  // Recheck current PR identity/head before recording an approval; a changed PR requires a new review.
  if(decision==='approve'&&Array.isArray(tasks)&&tasks.length<=100){
-  for(const id of tasks){const t=state.tasks.find(t=>t.id===id&&t.project===project&&t.status==='review');if(t?.evidence?.kind==='github_pr'){const p=state.projects.find(p=>p.id===project);try{const e=await githubBridge().verify(p,t,t.evidence.number);if(e.headSha!==t.evidence.headSha)throw Error('PR head changed');}catch{return reply.code(409).send({error:'PR evidence changed or unavailable; no requests were decided'});}}}
+  for(const id of tasks){const t=state.tasks.find(t=>t.id===id&&t.project===project&&t.status==='review');if(t?.evidence?.kind==='github_pr'){const p=state.projects.find(p=>p.id===project);try{const e=await githubBridge().verify(p,t,t.evidence.number);if(e.headSha!==t.evidence.headSha)throw Error('PR head changed');expectedHeads.set(id,e.headSha);}catch{return reply.code(409).send({error:'PR evidence changed or unavailable; no requests were decided'});}}}
  }
- return mutate(s=>{decideRequests(s,{project,tasks,decision});});
+ return mutate(s=>{decideRequests(s,{project,tasks,decision},new Date().toISOString(),expectedHeads);});
 });
 function owner(req){const token=process.env.OFFICE_OWNER_TOKEN||'',a=req.headers.authorization||'',b='Bearer '+token;return Boolean(token&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b)))}
 function requireOwner(req,reply){if(!owner(req))return reply.code(401).send({error:'Owner token required'});}
@@ -47,7 +49,7 @@ const originalOffice=await readFile(new URL('../demo.html',import.meta.url),'utf
 const livePage=liveHTML(originalOffice);
 app.get('/',(req,reply)=>Object.keys(state.verifiedProjects).length?reply.type('text/html').send(livePage):reply.redirect('/setup'));
 app.get('/setup',async(req,reply)=>reply.type('text/html').send(await readFile(new URL('./setup.html',import.meta.url),'utf8')));
-app.post('/api/local-credential',{preHandler:requireOwner},async(req,reply)=>{const kind=req.body?.kind;if(!['viewer','automation'].includes(kind))return reply.code(400).send({error:'Unknown credential type'});try{const value=(await readFile(new URL(kind==='viewer'?'./.viewer-token':'./.automation-token',import.meta.url),'utf8')).trim();if(!/^[a-f0-9]{64}$/.test(value))throw Error('Invalid credential');return reply.header('Cache-Control','no-store').send({value});}catch{return reply.code(404).send({error:'Credential missing. Start the corresponding launcher first.'})}});
+app.post('/api/local-credential',{preHandler:requireOwner},async(req,reply)=>{const kind=req.body?.kind;if(!['viewer','automation','runner'].includes(kind))return reply.code(400).send({error:'Unknown credential type'});try{const value=kind==='runner'?process.env.OFFICE_RUNNER_TOKEN:(await readFile(new URL(kind==='viewer'?'./.viewer-token':'./.automation-token',import.meta.url),'utf8')).trim();if(typeof value!=='string'||!value||value.length>512||/[\r\n]/.test(value)||(kind!=='runner'&&!/^[a-f0-9]{64}$/.test(value)))throw Error('Invalid credential');return reply.header('Cache-Control','no-store').send({value});}catch{return reply.code(404).send({error:'Credential missing. Start the corresponding launcher first.'})}});
 app.get('/api/automation-workflow',async(req,reply)=>reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="ai-office-automation.json"').type('application/json').send(await readFile(new URL('../n8n/ai-office-automation.json',import.meta.url),'utf8')));
 app.get('/api/workflow',async(req,reply)=>reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="ai-office-workflow.json"').type('application/json').send(await readFile(new URL('../n8n/ai-office-workflow.json',import.meta.url),'utf8')));
 app.get('/api/instructions',(req,reply)=>{const {project,agent}=req.query;const p=state.projects.find(x=>x.id===project),c=state.teams[project]?.[agent];if(!p||!Object.hasOwn(roleNames,agent)||!c)return reply.code(404).send({error:'Unknown project or employee'});return reply.header('Content-Disposition','attachment; filename="'+agent+'-instructions.txt"').type('text/plain').send(instructions(p,agent,c));});
@@ -110,7 +112,8 @@ if(process.env.OFFICE_PHONE_VIEW==='1'){
 if(process.env.OFFICE_N8N_AUTOMATION==='1'){
  try{
   const token=(await readFile(new URL('./.automation-token',import.meta.url),'utf8')).trim(),ownerToken=process.env.OFFICE_OWNER_TOKEN;
-  if(!ownerToken||[ownerToken,process.env.OFFICE_RUNNER_TOKEN,process.env.OFFICE_AGENT_EVENT_TOKEN].includes(token))throw Error('Use separate automation and Owner credentials');
+  const viewerToken=await readFile(new URL('./.viewer-token',import.meta.url),'utf8').then(s=>s.trim(),e=>{if(e.code==='ENOENT')return null;throw e});
+  if(!ownerToken||[ownerToken,viewerToken,process.env.OFFICE_RUNNER_TOKEN,process.env.OFFICE_AGENT_EVENT_TOKEN].includes(token))throw Error('Use separate automation and Owner credentials');
   const lastAttempt=new Map();
   // Internal fixed action allowlist. No Owner approval route, no command execution, no arbitrary URL.
   const invoke=async(url,payload)=>{if(!['/api/dispatch','/api/github-handoff','/api/github-result','/api/local-run'].includes(url))throw Error('Unsupported scheduler action');const r=await app.inject({method:'POST',url,headers:{host:'localhost:'+port,authorization:'Bearer '+ownerToken,'content-type':'application/json'},payload});if(r.statusCode>=400)throw Error(r.json().error||'Action rejected');return r.json();};

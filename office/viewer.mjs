@@ -3,7 +3,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {liveHTML} from './live-html.mjs';
 import {roles} from './team-config.mjs';
 import {freshAgent} from './infrastructure-state.mjs';
-const statuses=new Set(['queued','working','blocked','review','completed','approved','rejected']);
+const statuses=new Set(['queued','working','blocked','review','completed','approved','rejected','cancelled']);
 export function viewerSnapshot(s){
  const h=s.infrastructure||{},projects=(s.projects||[]).filter(p=>s.verifiedProjects?.[p.id]&&s.teams?.[p.id]),ids=new Map(projects.map((p,i)=>[p.id,'project-'+(i+1)])),tasks=[],taskIds=new Map(),agents={},teams={},verifiedProjects={};
  for(const p of projects){const id=ids.get(p.id);teams[id]=Object.fromEntries(Object.keys(roles).map(r=>[r,{provider:'Configured',model:'Private'}]));verifiedProjects[id]=true;}

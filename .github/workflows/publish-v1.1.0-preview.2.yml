@@ -1,0 +1,36 @@
+name: Publish qualified 1.1.0 preview 2
+on:
+  push:
+    branches: ['release-publish/v1.1.0-preview.2']
+permissions: {}
+jobs:
+  publish:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 'd1b7cdbf0a6c04deab9790b34251b884f4aff422'
+      TAG: 'v1.1.0-preview.2'
+    steps:
+      - name: Publish immutable tested preview
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$TARGET" --jq .sha | grep -Fx "$TARGET"
+          gh api "repos/$GH_REPO/actions/runs/46627905002" --jq '[.head_sha,.conclusion]|join(" ")' | grep -Fx "$TARGET success"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          cat > /tmp/office-preview.md <<'NOTES'
+          **Use this preview instead of preview.1.** Fixes the Owner authentication hook that caused authenticated requests to hang.
+          
+          135 tests passed: 134 regression tests and 1 actual Fastify startup/HTTP integration test. [Verified CI](https://github.com/cmlagatuz/AI-Virtual-Office/actions/runs/46627905002).
+          
+          Includes individual and selected-batch Owner approvals, n8n scheduling and GitHub issue/PR reconciliation, credential reveal, portable ngrok setup and launcher. No paid API calls enabled. Actual autonomous coding invocation and PM delegation remain incomplete. Windows, live n8n container connectivity and live OAuth enforcement remain unverified. Mobile access is read-only.
+          
+          Testing preview only. Extract separately and keep v1.0.1 as fallback. Stop old launcher and tunnel, back up office/.env, office/.office-data and office/.viewer-token and copy these privately into the new office folder. Preserve existing n8n installation. Do not delete your old folder. Import scheduler from the setup wizard. Use Start-Automated-Phone-Viewer.cmd and Start-Ngrok-Viewer.cmd after configuration. Rotate previously exposed credentials.
+          NOTES
+          gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "AI Virtual Office $TAG (Testing Preview)" --notes-file /tmp/office-preview.md --prerelease --latest=false

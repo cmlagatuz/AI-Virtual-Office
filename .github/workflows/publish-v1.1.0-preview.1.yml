@@ -1,0 +1,36 @@
+name: Publish 1.1.0 preview
+on:
+  push:
+    branches: ['release-publish/v1.1.0-preview.1']
+permissions: {}
+jobs:
+  publish:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: '0b89267faef924a4a63ba1aab5f75256c6db395b'
+      TAG: 'v1.1.0-preview.1'
+    steps:
+      - name: Publish immutable preview
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$TARGET" --jq .sha | grep -Fx "$TARGET"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists"; exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag already exists"; exit 1
+          fi
+          cat > /tmp/office-preview.md <<'NOTES'
+          Development preview, not a stable release. Keep v1.0.1 and back up office/.env, office/.office-data and office/.viewer-token before testing. Extract separately; preserve existing Docker and n8n installations.
+          
+          Includes individual and selected-batch Owner approvals, n8n scheduling and GitHub issue/PR reconciliation, local credential reveal, portable ngrok setup and launcher. No additional paid AI services enabled. Autonomous coding worker invocation and PM delegation remain incomplete. Phone access remains read-only.
+          
+          Previous exact application code passed 134 dependency-free regression tests. Full Fastify integration timed out on the preceding candidate; this preview includes a bounded diagnostic test update. Windows, Docker-to-host scheduler connectivity, live n8n execution and ngrok OAuth enforcement remain unverified. Use for testing only, not production.
+          NOTES
+          gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "AI Virtual Office $TAG (Testing Preview)" --notes-file /tmp/office-preview.md --prerelease --latest=false

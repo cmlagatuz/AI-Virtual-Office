@@ -105,3 +105,6 @@ npm run dev
 ```
 
 Open http://localhost:5173. Register the repository or local folder, configure all eleven providers/models and instruction limits, then download role-specific instructions. Use the Owner token to save settings. Configure n8n Header Auth with name Authorization and value Bearer followed by a space and the runner token. Import the workflow file from the wizard, attach that credential to the Office webhook, and publish locally. Click Verify authenticated n8n workflow, then Open AI Virtual Office. The office only receives real backend telemetry. The workflow acknowledges a directive without executing it; no paid model API or GitHub writer is included. The server serves only its explicitly listed application routes, not the working directory.
+
+### Persistent local settings
+Copy `office/.env.example` to `office/.env` (File Explorer). Fill in distinct long random Owner and runner tokens; do not use the example's blank values. Node loads `.env` when starting `npm run dev`; existing environment variables take precedence. Preserve the same runner token in the n8n credential. The `.env` file is ignored by Git and is not served by the application. Keep it in a protected local account and back it up securely. The wizard has six navigation steps and an optional apply-to-all model setting; every role remains independently editable.

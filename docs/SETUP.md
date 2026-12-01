@@ -60,11 +60,11 @@ The default named volume lives in Docker Desktop's Linux disk image. To move Doc
 
 ## 3. Start AI Virtual Office
 
-Install a Node version supported by Vite 8 (22.12+ in the 22.x line or a supported newer version, such as Node 24 LTS). From the repository root, in the same PowerShell session:
+Use Node.js 24 LTS (recommended), or Node.js 22.12+ within the 22.x line, with npm 10 or 11. Other Node major versions are not qualified by this installer. From the repository root, in the same PowerShell session:
 
 ```powershell
 cd office
-npm install
+node prepare-local.mjs --install
 npm run dev
 ```
 
@@ -102,7 +102,7 @@ From the repository root, even before Docker and n8n are ready, open PowerShell 
 $env:OFFICE_OWNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 $env:OFFICE_RUNNER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 cd office
-npm install
+node prepare-local.mjs --install
 npm run dev
 ```
 
@@ -122,7 +122,7 @@ With OFFICE_N8N_CONTAINER unset or set to auto, the office checks existing conta
 
 ## Quick Windows test without reinstalling Docker
 
-Download the feature branch ZIP, extract it to a new folder, and double-click `Start-AI-Office.cmd`. Node.js 24 LTS is recommended. The launcher creates office/.env with random local tokens only if it does not exist, installs missing application dependencies, and starts the local server. It does not install Docker or n8n, modify their settings, or start any model. Open http://localhost:5173 after the server starts. If upgrading an older copy whose .env fixes OFFICE_N8N_CONTAINER=ai-office-n8n, change only that setting to auto to discover your existing standard n8n container; preserve your tokens and data. For Step 4 open office/.env locally in Notepad to copy OFFICE_OWNER_TOKEN; in n8n use the separate OFFICE_RUNNER_TOKEN for Header Auth. Do not share this file. If your PORT is customized, use the URL printed by the server.
+Download the feature branch ZIP, extract it to a new folder, and double-click `Start-AI-Office.cmd`. Node.js 24 LTS is recommended. The launcher creates office/.env with random local tokens only if it does not exist, installs from the committed lockfile on first use or when the local dependency tree needs repair, and starts the local server. It does not install Docker or n8n, modify their settings, or start any model. Open http://localhost:5173 after the server starts. If upgrading an older copy whose .env fixes OFFICE_N8N_CONTAINER=ai-office-n8n, change only that setting to auto to discover your existing standard n8n container; preserve your tokens and data. For Step 4 open office/.env locally in Notepad to copy OFFICE_OWNER_TOKEN; in n8n use the separate OFFICE_RUNNER_TOKEN for Header Auth. Do not share this file. If your PORT is customized, use the URL printed by the server.
 
 ### Finding the two setup tokens in Windows
 
@@ -151,3 +151,11 @@ Step 3 holds optional codenames, provider and Web/API channel selection. Step 5 
 Step 3 selects provider, Web or API, optional codename and optional web model; API requires exact model. No instruction-length setting. Unconfigured is allowed but cannot dispatch. Web GitHub handoff remains manual worker execution; API selection does not authenticate or enable cloud calls. Existing local Ollama HTTP API remains opt-in; cloud API scheduler is blocked until verified. Private local experience records Owner decisions and Owner-attested lessons linking a rejected task to its later approved correction within the same project and role. Read and write via Owner-authenticated POST /api/experience and /api/experience/lesson. Journal excluded from normal state/SSE and remote viewer. Do not store secrets or personal data in lessons. No automatic injection into public GitHub or provider requests. Profiles remain drafts.
 
 Open Setup → Step 4 → Employee experience journal to select an employee, inspect recent outcomes, record a reviewed correction, or explicitly copy private context for an authorized worker. No auto-publishing to GitHub or model provider. Step 3 links the draft profile review library. Web-mode handoff uses the existing issue/PR mechanism; API mode other than existing opt-in local Ollama is blocked. Existing handoffs can still be reconciled.
+
+## Reproducible application installation (AIVO-002 draft)
+
+Double-click the existing Windows launchers; no additional installer or Docker/n8n changes are required. The application uses the committed npm v3 lockfile and a clean `npm ci --ignore-scripts --no-audit --no-fund --engine-strict --include=dev --include=optional` when needed. Registry access may be required on first use or repair. A previously successful install is reused only when the manifest/lock, Node/npm versions, platform and architecture fingerprint match and installed direct versions and npm's dependency tree check pass. This is a stale-install check, not a complete local tamper audit. A change in runtime, lock or missing dependency triggers a clean reinstall of the office's node_modules only. A missing or mismatched lock fails closed; do not use npm install as a repair shortcut.
+
+The standard launcher and optional phone/automation launchers preserve existing .env, viewer and automation tokens, .office-data, external project folders and n8n storage. They do not install Docker, create containers or start a provider. If a previous installer was forcibly terminated, the temporary lock path is printed on conflict: close other office launchers and remove that specific stale lock only after confirming no install is running. A linked node_modules directory is rejected rather than modified.
+
+For qualification only, the existing launchers accept `--prepare-only`: perform the dependency/configuration preparation without starting the server. The normal double-click behavior is unchanged. CI pins the Node runtime and exercises clean locked installs, regressions, actual Fastify HTTP integration, build and lock immutability; the Windows runner additionally exercises launcher reuse/repair and synthetic data preservation. A CI pass does not replace testing on the Owner's actual PC.

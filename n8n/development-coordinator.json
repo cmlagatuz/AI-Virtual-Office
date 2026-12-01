@@ -1,0 +1,247 @@
+{
+  "name": "AI Virtual Office — development coordinator (read-only)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10001",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10002",
+      "name": "Metadata fallback every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/cmlagatuz/AI-Virtual-Office/issues/8",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10003",
+      "name": "Read development queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/cmlagatuz/AI-Virtual-Office/pulls/7",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10004",
+      "name": "Read dependency PR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p=$input.first().json;\nif(p.number!==7||p.base?.repo?.full_name?.toLowerCase()!=='cmlagatuz/ai-virtual-office'||p.head?.repo?.full_name?.toLowerCase()!=='cmlagatuz/ai-virtual-office'||p.head?.ref!=='feature/dependency-workflows'||!['open','closed'].includes(p.state)||!/^[a-f0-9]{40}$/.test(p.head?.sha||''))throw new Error('Unexpected PR identity; no action');\nreturn [{json:{number:p.number,headSha:p.head.sha,state:p.state,draft:p.draft===true,merged:p.merged===true}}];"
+      },
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10005",
+      "name": "Validate exact PR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/cmlagatuz/AI-Virtual-Office/actions/workflows/office-tests.yml/runs?event=pull_request&per_page=10&head_sha=' + $json.headSha }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10006",
+      "name": "Read exact-head CI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p=$('Validate exact PR').first().json, q=$('Read development queue').first().json, r=$input.first().json;\nif(q.number!==8||q.pull_request||!['open','closed'].includes(q.state)||!Array.isArray(r.workflow_runs))throw new Error('Invalid queue or CI response');\nconst matching=r.workflow_runs.filter(x=>x.head_sha===p.headSha&&x.event==='pull_request'&&x.workflow_id===436758840&&Number.isSafeInteger(x.id)).sort((a,b)=>b.id-a.id);\nconst run=matching[0];\nconst ci=!run?'unconfirmed':run.status!=='completed'?'pending':run.conclusion==='success'?'passed':'not_passed';\nconst next=q.state!=='open'?'Queue closed: stop coordination':p.state!=='open'?'PR closed: PM must select a new exact target':ci==='not_passed'?'PM: investigate CI failure at exact head; assign one corrective task':ci==='passed'?'PM: reconcile independent review and existing AIVO-001/002/003 claims; CI is not acceptance':'Wait for exact-head CI evidence; do not reassign automatically';\nreturn [{json:{repository:'cmlagatuz/AI-Virtual-Office',queue:'https://github.com/cmlagatuz/AI-Virtual-Office/issues/8',queueState:q.state,pr:'https://github.com/cmlagatuz/AI-Virtual-Office/pull/7',headSha:p.headSha,draft:p.draft,ci,run:run?'https://github.com/cmlagatuz/AI-Virtual-Office/actions/runs/'+run.id:null,next,workerExecution:'unconfirmed',dispatchPerformed:false,modelCalls:0,observedAt:new Date().toISOString()}}];"
+      },
+      "id": "1ef04e27-5034-41f2-a9e2-67bcbad10007",
+      "name": "PM evidence report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Manual test": {
+      "main": [
+        [
+          {
+            "node": "Read development queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metadata fallback every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Read development queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read development queue": {
+      "main": [
+        [
+          {
+            "node": "Read dependency PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read dependency PR": {
+      "main": [
+        [
+          {
+            "node": "Validate exact PR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate exact PR": {
+      "main": [
+        [
+          {
+            "node": "Read exact-head CI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read exact-head CI": {
+      "main": [
+        [
+          {
+            "node": "PM evidence report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Asia/Riyadh"
+  },
+  "pinData": {}
+}

@@ -74,3 +74,6 @@ Owner-authorized issue creation and verified worker PR evidence are available on
 Four approval actions, selected-project atomic batch decisions, n8n-triggered task processing, and built-in portable ngrok setup/credential retrieval. No paid provider calls or automatic merge/deployment. See docs/SETUP.md. Actual provider engineering is not yet autonomous.
 
 For no-admin remote monitoring, use the wizard's portable ngrok instructions and `Start-Ngrok-Viewer.cmd` after configuring the existing account and policy. No public management endpoints are exposed.
+
+## Employee profiles and learning (draft review branch)
+Step 3 selects providers and web/API channels with optional codenames; no character-limit field. Private experience records Owner decisions and attested correction lessons. Draft Markdown profiles and proposed worker retrieval remain inactive pending Claude and Owner review. See `employee-profiles/README.md` and `employee-profiles/PROVIDER-AND-LEARNING.md`. API selections do not grant provider access; cloud API execution remains blocked.

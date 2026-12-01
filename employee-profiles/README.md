@@ -21,4 +21,4 @@ Eleven provider-independent role profiles plus [shared operating charter](COMMON
 4. GitHub-hosted Markdown has no application-imposed character cap. Verify actual provider context/tool limits at execution and never silently truncate security instructions.
 5. Runtime memory is initially empty and not included in public Markdown. The local experience journal records decision outcomes and Owner-attested correction lessons. It is not provider model training; retrieval into live worker context remains pending.
 
-See [review brief](CLAUDE-REVIEW.md).
+See [review brief](CLAUDE-REVIEW.md) and [Web/API and learning architecture](PROVIDER-AND-LEARNING.md).

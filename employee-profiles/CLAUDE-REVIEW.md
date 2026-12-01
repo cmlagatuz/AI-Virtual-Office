@@ -1,0 +1,5 @@
+# Independent Claude review directive
+
+Review all 11 draft employee Markdown files plus COMMON.md, PROVIDER-AND-LEARNING.md and the README on the exact candidate commit. Do not activate profiles, alter code, approve on the Owner's behalf, or perform production operations. Evaluate role-specific skills and workflows; RACI/reporting conflicts; evidence and state integrity; project boundaries; $0 additional-cost constraint; n8n-only scheduling; supported provider capabilities; injection/credential safety; memory privacy, provenance and retention; testability; approval separation; provider context capacity (no artificial Markdown character cap), web/API capability, learning from verified mistakes. Check whether a role can be assigned ambiguous or conflicting tasks and whether escalation is clear.
+
+Return a matrix with file, verdict, severity, line/section, concrete finding, impact, suggested replacement, required validation. Distinguish actual defects from optional improvements. Summarize cross-role gaps, exact commit reviewed, and final recommendation PASS / NEEDS REVISION / BLOCKED. No approval or runtime activation. Owner makes the final decision.

@@ -3,25 +3,101 @@ on:
   push:
     branches: [main, feature/phone-view-v1.0.1, feature/employee-profile-review]
   pull_request:
-    branches: [main, feature/employee-profile-review, review/claude-stabilization, feature/dependency-workflows]
+    branches: [main, feature/employee-profile-review, review/claude-stabilization, feature/dependency-workflows, feature/development-n8n-coordinator, feature/aivo-004-dependency-ui]
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.16.0', '24.22.3']
+    defaults:
+      run:
+        working-directory: office
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ${{ matrix.node }}
       - name: Run dependency-free regression tests
-        working-directory: office
         run: |
           node --version
+          npm --version
           node --check server.mjs
           node --check setup-client.js
+          node --check prepare-local.mjs
           node --test $(find . -maxdepth 1 -name '*.test.mjs' ! -name 'server.integration.test.mjs' -print)
-      - name: Install application dependencies for integration test
-        working-directory: office
-        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install application dependencies from committed lockfile
+        run: |
+          git ls-files --error-unmatch package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund --engine-strict --include=dev --include=optional
       - name: Exercise actual Fastify startup and local HTTP API
+        run: node --test server.integration.test.mjs
+      - name: Build application
+        run: npm run build
+      - name: Confirm lockfile unchanged
+        run: git diff --exit-code -- package.json package-lock.json
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+      - name: Exercise Windows launcher clean install, reuse, repair and config preservation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --version
+          npm --version
+          function Invoke-Launcher([string]$Launcher) {
+            cmd.exe /d /c "$Launcher --prepare-only"
+            if ($LASTEXITCODE -ne 0) { throw "Launcher failed: $Launcher" }
+          }
+          Invoke-Launcher 'Start-AI-Office.cmd'
+          if (!(Test-Path office/.env) -or !(Test-Path office/.automation-token) -or (Test-Path office/.viewer-token)) { throw 'Unexpected first-run configuration' }
+          Invoke-Launcher 'Start-Phone-Viewer.cmd'
+          if (!(Test-Path office/.viewer-token)) { throw 'Viewer token missing' }
+          New-Item -ItemType Directory -Path office/.office-data -Force | Out-Null
+          Set-Content -Path office/.office-data/install-test-sentinel -Value 'synthetic CI data'
+          Add-Content -Path office/.env -Value 'OFFICE_INSTALL_TEST_SENTINEL=existing-local-setting'
+          $files = @('office/.env','office/.automation-token','office/.viewer-token','office/.office-data/install-test-sentinel')
+          $hashes = @{}
+          foreach ($file in $files) { $hashes[$file] = (Get-FileHash $file).Hash }
+          $marker = Get-Item office/node_modules/.office-install-fingerprint
+          $firstWrite = $marker.LastWriteTimeUtc
+          Invoke-Launcher 'Start-Automated-Office.cmd'
+          if ((Get-Item office/node_modules/.office-install-fingerprint).LastWriteTimeUtc -ne $firstWrite) { throw 'Unnecessary reinstall on reuse' }
+          Remove-Item -LiteralPath office/node_modules/fastify -Recurse -Force
+          Invoke-Launcher 'Start-Automated-Phone-Viewer.cmd'
+          if (!(Test-Path office/node_modules/fastify/package.json)) { throw 'Missing dependency not repaired' }
+          Rename-Item office/package-lock.json package-lock.json.ci-test
+          try {
+            cmd.exe /d /c 'Start-AI-Office.cmd --prepare-only'
+            if ($LASTEXITCODE -ne 1) { throw "Missing lockfile returned unexpected exit code: $LASTEXITCODE" }
+          } finally {
+            Rename-Item office/package-lock.json.ci-test package-lock.json
+          }
+          foreach ($file in $files) { if ((Get-FileHash $file).Hash -ne $hashes[$file]) { throw "Local fixture modified: $file" } }
+          Write-Host 'Windows launcher checks passed: clean install, reuse, repair, missing-lock rejection, preserved configuration and local data.'
+          # The expected negative fixture returns 1. All assertions above must pass before clearing it.
+          exit 0
+      - name: Exercise actual Fastify local HTTP API on Windows
         working-directory: office
         run: node --test server.integration.test.mjs
+      - name: Build application on Windows
+        working-directory: office
+        run: npm run build
+      - name: Confirm committed lockfile unchanged
+        working-directory: office
+        run: |
+          git ls-files --error-unmatch package-lock.json
+          git diff --exit-code -- package.json package-lock.json

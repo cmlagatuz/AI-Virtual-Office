@@ -1,32 +1,65 @@
-# AI Engineering Team Starter Kit
+# AI Virtual Office
 
-**Version 1.0 · 24 November 2026 · Project-neutral**
+**Version 1.0.0 — first distribution** — [Release notes and quick start](RELEASE-NOTES.md).
 
-A portable, five-role AI engineering operating system for a new or existing GitHub repository. It packages original role charters, agent profiles, reusable skills, governance, handoffs, QA/security/release procedures, optional MCP examples and a non-overwriting installer. It does not install third-party software, connect accounts, spend money, deploy anything or start autonomous agents.
+A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
-## Organization
+## Interactive offline demo
 
-Owner (human final approval) → Project Manager (strategy, directives, priorities, release governance) → Deputy Project Manager (coordination, automation, functional QA) → Backend, Frontend, Security (independent assurance). PM controls routing; the Deputy coordinates approved tasks without replacing independent specialist responsibilities.
+Download [demo.html](demo.html) using GitHub's Raw/Download raw file control, save it as an HTML file and open it in your browser. No installation is required. The standalone demo adapts the application renderer, adds simulated Docker/n8n switches and includes Office, Task Board, Approvals and Organization. All tasks and decisions are synthetic; it cannot control Docker or execute agents. Demo script was exercised with a mocked DOM/Canvas (startup, task review, approval, partial outage, shutdown and recovery); actual browser rendering has not been verified.
 
-## Start here
+## Features
 
-1. Read [INSTALL.md](INSTALL.md).
-2. Install `repo-template/` into your selected project root (copy hidden directories too, or use the installer).
-3. Fill `docs/ai/PROJECT_PROFILE.md` with actual repo, environment, paths, tests, budget and approvals.
-4. Start Project Manager using `docs/ai/FIRST_TASK.md`.
-5. Add only selected optional skills and MCP connections after capability and safety checks.
+- Office, Task Board, Approvals (Owner task decisions), and Organization views.
+- Dedicated Owner, PM and External PM rooms, development desks, server racks, bookshelves, planning and lounge areas.
+- Tile-based walking routes around furniture and walls through defined doorways, with seated work and illustrative rest animations.
+- GitHub URL and existing absolute local folder registration.
+- Persistent local project/task records and real-time Server-Sent Events (SSE).
+- Authenticated local agent event ingestion; stale reports become unconfirmed.
 
-## Included in repo-template
+## Windows quick start
 
-- `AGENTS.md`, `SKILLS.md`, `agents/`: canonical shared instructions and five role charters.
-- `.github/agents/`: five VS Code / GitHub Copilot role profiles; `.github/prompts/`: status/resume prompts; issue and PR templates.
-- `.opencode/agents/` and `opencode.json`: five OpenCode profiles and conservative approval defaults.
-- `.agents/skills/`: 15 original portable Agent Skills (uppercase `SKILL.md` in each folder).
-- `docs/ai/`: SOP, project profile, release gates, automation, model policy, handoff, templates, source catalog, MCP setup and ChatGPT project setup.
-- `config/`: inert optional MCP examples; no credentials, live connection or auto-approval.
+1. Download the Version 1.0.0 source ZIP and extract it.
+2. Install Node.js 24 LTS if necessary.
+3. Double-click `Start-AI-Office.cmd`. It installs missing office dependencies and creates local configuration only if absent.
+4. Open **http://localhost:5173**. The wizard checks your existing Docker and n8n installation and skips installation when both are healthy.
+5. Complete project and employee configuration, download role instructions and import the n8n workflow directly from Step 5.
 
-The package is not an app scaffold; it adapts to the product's existing stack. For GitHub, the files become version-controlled team policy, not a guarantee of agent execution. For VS Code/OpenCode, actual tool capabilities depend on client, version, subscription and runtime policy. The optional skill packages remain upstream and are not redistributed here.
+See [installation guide](docs/SETUP.md) and [release notes](RELEASE-NOTES.md). If prerequisites are missing, follow the wizard. Do not reinstall or replace an existing container or volume. Each user supplies their own authorized credentials and configures their environment.
 
-## Release philosophy
+The local server binds to loopback only. Do not expose it publicly or via a tunnel. Local OS access is the current trust boundary. Run regression checks using `npm test` from the office directory.
 
-One task owner; one source of truth; exact commit evidence; independent functional and security reviews; explicit owner GO. Source-ready, preview, staging and live are separate states. Prefer reliable work and verified acceptance over raw agent count or maximum model effort.
+## Agent integration
+
+This application is a monitoring and directive-recording foundation, **not an autonomous agent runner**. Project registration does not clone or modify a repository. Task assignment records a queue item; a separate authorized local adapter is required to execute it. See [office integration details](office/README.md).
+
+The interface only treats a fresh authenticated working report as confirmed work. Rest animations are illustrative. Queued work is not evidence of actual execution.
+
+## Stack and status
+
+React 19, Vite 8, Canvas 2D, Fastify 5, local JSON persistence and SSE. PostgreSQL, isolated execution, multi-user authentication, production release approval enforcement and deployment are not yet implemented. The current geometry is a custom reference-inspired illustration rather than a pixel-identical replica. Routing checks do not establish browser visual acceptance or crowd collision avoidance.
+
+
+## Owner decisions and infrastructure interruptions
+
+The task board and Approvals tab expose review items; Approve/Reject requires an explicitly configured OFFICE_OWNER_TOKEN and a reason. Decisions record task review only, not deployment permission. Set the token in the local server environment before startup. Workers visually move to the lounge on partial/unknown outages, and walk to the exit when both dependencies are unavailable. Initial offline remains empty. Avatar identities are shared between cards and Canvas. Movement is serialized to reserve occupied tiles; browser and full runtime verification remain outstanding.
+
+## Owner-supplied dashboard and seated employees
+
+The enhanced HTML supplied by the Owner is now the visual basis for the demo and live React UI. The four supplied PNG character illustrations and Owner avatar are preserved, with role mapping shared across cards and Canvas. The seated renderer anchors hips to the chair, bends legs toward the desk and positions hands near the keyboard; standing artwork is used for walking. The demo starts with synthetic infrastructure ready and all 11 employees seated; the real application still starts empty until actual Docker/n8n readiness. Demo UI uses a simulated runner label, not a live claim. Chromium demo checks covered seated startup, task board, approval, organization, partial outage, full timeout, recovery and mobile width; the live React build and actual infrastructure were not exercised. Four source illustrations are reused across 11 roles, and true directional sprite animation remains outstanding.
+
+## Owner-enhanced live interface and first-run setup
+
+Open http://localhost:5173 after starting the local server. First run redirects to `/setup`. Configure your project and all 11 employee providers/models, download bounded role instructions, import the n8n workflow, and verify the authenticated handshake. The default live route uses the Owner's unchanged `demo.html` as its visual source, replacing simulated controls and telemetry with local API/SSE wiring. The old React interface remains in source for rollback; the server does not expose it or arbitrary project files. `npm run dev` is the supported local entry point; the previous static Vite build is not the live wizard.
+
+Before launching the server, set distinct strong local `OFFICE_OWNER_TOKEN` and `OFFICE_RUNNER_TOKEN` environment variables. In n8n import `n8n/ai-office-workflow.json`, configure Header Auth with `Authorization: Bearer <runner token>`, and publish/activate the workflow locally. The workflow is a receipt-only intake; it does not authenticate or invoke AI models or modify repositories. Assigning or dispatching a directive never marks it as executing. Use the instructions for manual handoff; actual repository-writing runners remain pending. No paid service is enabled. ChatGPT instruction cap is 8000 characters per Owner requirement; other limits are explicitly configured, not assumed official. No real Docker/n8n import or browser test was run for this change.
+
+The six-step wizard supports a bulk model default and independent overrides. For persistent local settings, copy `office/.env.example` to `office/.env` and configure unique tokens. Existing environment variables take precedence.
+
+Project setup now verifies read-only repository metadata or directory existence. Optional explicitly enabled Ollama analysis uses only local metadata, a bounded model request and Owner approval; it does not modify files, run tools or automatically install models. Other AI integrations remain manual. See docs/SETUP.md.
+
+## Existing Docker/n8n installation
+
+Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).
+
+Windows quick start: extract the Version 1.0.0 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs missing office dependencies. See [setup guide](docs/SETUP.md).

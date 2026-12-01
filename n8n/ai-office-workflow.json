@@ -1,0 +1,57 @@
+{
+  "name": "AI Virtual Office — authenticated directive intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-office-intake",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "10fb8f28-46ec-46dd-bf90-f9a4dc705d01",
+      "name": "Office webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "10fb8f28-46ec-46dd-bf90-f9a4dc705d01"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b=$input.first().json.body;if(!b||b.protocol!=='ai-office-v1'||typeof b.nonce!=='string')throw new Error('Invalid office request');if(b.kind==='ping')return [{json:{protocol:b.protocol,kind:'pong',nonce:b.nonce}}];if(b.kind!=='directive'||typeof b.taskId!=='string'||typeof b.agent!=='string'||typeof b.model!=='string')throw new Error('Invalid directive');return [{json:{protocol:b.protocol,kind:'receipt',nonce:b.nonce,taskId:b.taskId,status:'received_not_executed'}}];"
+      },
+      "id": "9ec7e4af-18ba-443d-a633-4cfe5df90b01",
+      "name": "Validate and acknowledge",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Office webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate and acknowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

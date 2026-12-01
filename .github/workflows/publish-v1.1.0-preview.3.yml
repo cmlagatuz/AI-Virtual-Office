@@ -1,0 +1,36 @@
+name: Publish qualified 1.1.0 preview 3
+on:
+  push:
+    branches: ['release-publish/v1.1.0-preview.3']
+permissions: {}
+jobs:
+  publish:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 'd91e0b5ac7d4e25111b67749756db2e05a05ccca'
+      TAG: 'v1.1.0-preview.3'
+    steps:
+      - name: Publish immutable tested preview
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$TARGET" --jq .sha | grep -Fx "$TARGET"
+          gh api "repos/$GH_REPO/actions/runs/46630845863" --jq '[.head_sha,.conclusion]|join(" ")' | grep -Fx "$TARGET success"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then exit 1; fi
+          cat > /tmp/office-preview.md <<'NOTES'
+          **Use this preview instead of preview.2.** Employee configuration now identifies the exact invalid role and field, displays the configured employee count and validates all 11 employees before saving.
+          
+          138 tests passed: 137 regression tests and 1 actual Fastify HTTP integration test. [Verified CI](https://github.com/cmlagatuz/AI-Virtual-Office/actions/runs/46630845863).
+          
+          Includes prior preview features and Owner authorization correction. No paid provider calls enabled. Browser rendering, Windows startup, live n8n connectivity and autonomous AI execution remain unverified. Testing preview only.
+          
+          Extract separately. Stop the previous office and tunnel; back up and preserve office/.env, office/.office-data, office/.viewer-token, office/.automation-token, ngrok.exe and policy.yml if present. Do not delete existing folders or reinstall Docker/n8n. Start the new office with the appropriate launcher.
+          NOTES
+          gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "AI Virtual Office $TAG (Setup Validation Fix)" --notes-file /tmp/office-preview.md --prerelease --latest=false

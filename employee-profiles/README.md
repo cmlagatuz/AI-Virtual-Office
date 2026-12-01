@@ -18,7 +18,7 @@ Eleven provider-independent role profiles plus [shared operating charter](COMMON
 1. Review COMMON.md and each profile together. Check role overlap, accountability, project isolation, budget, truthful telemetry, permission boundaries, memory governance and n8n handoff contract.
 2. Claude reports exact file/section, severity, rationale, proposed text, and verdict PASS / NEEDS REVISION / BLOCKED. Do not activate, edit production, or approve as Owner.
 3. Owner approves the exact reviewed commit after findings are resolved. Implement a version/hash-pinned loader separately; no implicit activation on merge.
-4. For ChatGPT, verify the combined effective instruction length is at most 8,000 characters including project context. For other providers verify actual limits. Never silently truncate security instructions.
-5. Runtime memory is initially empty and not included in public Markdown. No durable memory store is implemented by these files.
+4. GitHub-hosted Markdown has no application-imposed character cap. Verify actual provider context/tool limits at execution and never silently truncate security instructions.
+5. Runtime memory is initially empty and not included in public Markdown. The local experience journal records decision outcomes and Owner-attested correction lessons. It is not provider model training; retrieval into live worker context remains pending.
 
 See [review brief](CLAUDE-REVIEW.md).

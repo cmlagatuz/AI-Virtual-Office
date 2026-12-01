@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import {decideRequests} from './approvals.mjs';
+import {recordOutcomes,recordLesson,employeeExperience} from './experience.mjs';
 import {createAutomationBridge,automationTick} from './automation-bridge.mjs';
 import {githubBridge} from './github-handoff.mjs';
 import {createViewer,viewerHTML} from './viewer.mjs';
@@ -20,7 +21,7 @@ state.teams??={};state.verifiedProjects??={};
 const clients=new Set(), roles=['pm','ux','if','ib','iq','epm','ef','eb','eq','devops','marketing'];
 let infrastructure=initialHealth(), healthTimer, stopped=false;
 let automationStatus={enabled:false,lastTick:null,message:'n8n scheduler not connected'};
-const snapshot=()=>({...state,automationStatus:automationStatus.lastTick&&Date.now()-automationStatus.lastTick>150000?{...automationStatus,message:'n8n scheduler heartbeat expired'}:automationStatus,infrastructure:effectiveHealth(infrastructure),serverTime:Date.now()});
+const snapshot=()=>{const {experience,...publicState}=state;return {...publicState,automationStatus:automationStatus.lastTick&&Date.now()-automationStatus.lastTick>150000?{...automationStatus,message:'n8n scheduler heartbeat expired'}:automationStatus,infrastructure:effectiveHealth(infrastructure),serverTime:Date.now()};};
 function broadcast(){const msg='data: '+JSON.stringify(snapshot())+'\n\n';for(const c of clients){if(c.destroyed||c.writableLength>1024*1024){c.destroy();clients.delete(c);}else c.write(msg);}}
 async function refreshInfrastructure(){try{infrastructure=reconcileHealth(infrastructure,await probe());broadcast();}finally{if(!stopped)healthTimer=setTimeout(refreshInfrastructure,5000);}}
 app.addHook('onClose',async()=>{stopped=true;clearTimeout(healthTimer);});
@@ -41,13 +42,15 @@ app.post('/api/decisions',{preHandler:requireOwner},async(req,reply)=>{
  if(decision==='approve'&&Array.isArray(tasks)&&tasks.length<=100){
   for(const id of tasks){const t=state.tasks.find(t=>t.id===id&&t.project===project&&t.status==='review');if(t?.evidence?.kind==='github_pr'){const p=state.projects.find(p=>p.id===project);try{const e=await githubBridge().verify(p,t,t.evidence.number);if(e.headSha!==t.evidence.headSha)throw Error('PR head changed');expectedHeads.set(id,e.headSha);}catch{return reply.code(409).send({error:'PR evidence changed or unavailable; no requests were decided'});}}}
  }
- return mutate(s=>{decideRequests(s,{project,tasks,decision},new Date().toISOString(),expectedHeads);});
+ return mutate(s=>{decideRequests(s,{project,tasks,decision},new Date().toISOString(),expectedHeads);recordOutcomes(s,project,tasks);});
 });
 function owner(req){const token=process.env.OFFICE_OWNER_TOKEN||'',a=req.headers.authorization||'',b='Bearer '+token;return Boolean(token&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b)))}
 async function requireOwner(req,reply){if(!owner(req))return reply.code(401).send({error:'Owner token required'});}
 const originalOffice=await readFile(new URL('../demo.html',import.meta.url),'utf8');
 const livePage=liveHTML(originalOffice);
 app.get('/',(req,reply)=>Object.keys(state.verifiedProjects).length?reply.type('text/html').send(livePage):reply.redirect('/setup'));
+app.post('/api/experience',{preHandler:requireOwner},async(req,reply)=>{try{return reply.header('Cache-Control','no-store').send({records:employeeExperience(state,req.body?.project,req.body?.role)})}catch(e){return reply.code(e.statusCode||400).send({error:e.message})}});
+app.post('/api/experience/lesson',{preHandler:requireOwner},async(req,reply)=>{try{await mutate(s=>{recordLesson(s,req.body||{});});return reply.header('Cache-Control','no-store').send({recorded:true})}catch(e){return reply.code(e.statusCode||400).send({error:e.message})}});
 app.get('/setup',async(req,reply)=>reply.type('text/html').send(await readFile(new URL('./setup.html',import.meta.url),'utf8')));
 app.post('/api/local-credential',{preHandler:requireOwner},async(req,reply)=>{const kind=req.body?.kind;if(!['viewer','automation','runner'].includes(kind))return reply.code(400).send({error:'Unknown credential type'});try{const value=kind==='runner'?process.env.OFFICE_RUNNER_TOKEN:(await readFile(new URL(kind==='viewer'?'./.viewer-token':'./.automation-token',import.meta.url),'utf8')).trim();if(typeof value!=='string'||!value||value.length>512||/[\r\n]/.test(value)||(kind!=='runner'&&!/^[a-f0-9]{64}$/.test(value)))throw Error('Invalid credential');return reply.header('Cache-Control','no-store').send({value});}catch{return reply.code(404).send({error:'Credential missing. Start the corresponding launcher first.'})}});
 app.get('/api/automation-workflow',async(req,reply)=>reply.header('Cache-Control','no-store').header('Content-Disposition','attachment; filename="ai-office-automation.json"').type('application/json').send(await readFile(new URL('../n8n/ai-office-automation.json',import.meta.url),'utf8')));
@@ -76,7 +79,7 @@ app.post('/api/local-run',{preHandler:requireOwner},async(req,reply)=>{
  }catch(e){if(begun)await mutate(s=>{const x=s.tasks.find(x=>x.id===t.id);if(x.status==='working'){x.status='blocked';x.blocker='Local inference interrupted or failed';s.agents[t.agent]={status:'blocked',task:t.id,at:Date.now()};}});return reply.code(503).send({error:'Local run failed; no repository changes made'});}finally{clearInterval(timer);activeLocal=null;}
 });
 const dispatching=new Set();
-app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{const id=req.body?.task,t=state.tasks.find(t=>t.id===id);if(!t||t.status!=='queued'||t.receipt||dispatching.has(id))return reply.code(409).send({error:'Task not eligible'});const c=state.teams[t.project]?.[t.agent];if(!state.verifiedProjects[t.project]||!c||c.provider==='Unconfigured')return reply.code(400).send({error:'Employee not configured'});dispatching.add(id);try{await callWorkflow({kind:'directive',taskId:id,agent:t.agent,provider:c.provider,model:c.model,title:t.title});await mutate(s=>{const x=s.tasks.find(t=>t.id===id);x.receipt={at:new Date().toISOString(),status:'received_not_executed'};});return {received:true,executed:false};}catch(e){return reply.code(503).send({error:e.message})}finally{dispatching.delete(id)}});
+app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{const id=req.body?.task,t=state.tasks.find(t=>t.id===id);if(!t||t.status!=='queued'||t.receipt||dispatching.has(id))return reply.code(409).send({error:'Task not eligible'});const c=state.teams[t.project]?.[t.agent];if(!state.verifiedProjects[t.project]||!c||c.provider==='Unconfigured')return reply.code(400).send({error:'Employee not configured'});dispatching.add(id);try{await callWorkflow({kind:'directive',taskId:id,agent:t.agent,provider:c.provider,model:c.model,channel:c.channel??(c.provider==='Ollama'?'api':'web'),title:t.title});await mutate(s=>{const x=s.tasks.find(t=>t.id===id);x.receipt={at:new Date().toISOString(),status:'received_not_executed'};});return {received:true,executed:false};}catch(e){return reply.code(503).send({error:e.message})}finally{dispatching.delete(id)}});
 const handoffBusy=new Set();
 app.post('/api/github-handoff',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project),c=t&&state.teams[t.project]?.[t.agent];

@@ -1,3 +1,15 @@
+# AI Virtual Office 1.1.0-preview.3
+
+Setup validation identifies the exact employee and field, highlights incomplete rows, shows the count of configured employees, blocks progress to Instructions when fields are incomplete, and validates all roles before registration. Existing project selections retain their verified status. No provider calls are introduced. Windows/n8n and autonomous AI execution remain unqualified.
+
+# AI Virtual Office 1.1.0-preview.2
+
+Corrects the Fastify Owner authorization hook so successful authentication completes instead of hanging. Includes all preview.1 features. Still a testing candidate: live n8n, Windows and autonomous coding execution are not qualified.
+
+# AI Virtual Office 1.1.0-preview.1 — execution workflow candidate
+
+Includes atomic individual and selected-batch Owner approvals, n8n-triggered GitHub issue dispatch and PR reconciliation, optional existing local Ollama text analysis, workflow downloads, local credential reveal and guided portable ngrok setup/launcher. No automatic paid provider calls or GitHub merges. Coding-worker invocation still requires a separately authorized worker; GitHub issue creation alone does not execute AI. Windows/Docker/n8n integration remains to be tested. Preserve existing configuration and data.
+
 # AI Virtual Office v1.0.1
 
 Patch release: visible Owner and n8n runner token guidance, optional private phone monitoring, separate read-only viewer and Windows launcher. Preserve existing .env and project data when upgrading. For mobile setup see [PHONE-VIEW.md](docs/PHONE-VIEW.md). This does not add autonomous provider execution, public hosting or remote control. Actual phone/tailnet verification remains user-dependent.

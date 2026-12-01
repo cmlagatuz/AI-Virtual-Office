@@ -7,7 +7,7 @@ const statuses=new Set(['queued','working','blocked','review','completed','appro
 export function viewerSnapshot(s){
  const h=s.infrastructure||{},projects=(s.projects||[]).filter(p=>s.verifiedProjects?.[p.id]&&s.teams?.[p.id]),ids=new Map(projects.map((p,i)=>[p.id,'project-'+(i+1)])),tasks=[],taskIds=new Map(),agents={},teams={},verifiedProjects={};
  for(const p of projects){const id=ids.get(p.id);teams[id]=Object.fromEntries(Object.keys(roles).map(r=>[r,{provider:'Configured',model:'Private'}]));verifiedProjects[id]=true;}
- for(const t of s.tasks||[]){if(!ids.has(t.project)||!Object.hasOwn(roles,t.agent)||!statuses.has(t.status))continue;const id='task-'+(tasks.length+1);taskIds.set(t.id,id);tasks.push({id,project:ids.get(t.project),agent:t.agent,title:'Directive '+(tasks.length+1),status:t.status,...(t.receipt?{receipt:true}:{})});}
+ for(const t of s.tasks||[]){if(!ids.has(t.project)||!Object.hasOwn(roles,t.agent)||!statuses.has(t.status))continue;const id='task-'+(tasks.length+1);taskIds.set(t.id,id);tasks.push({id,project:ids.get(t.project),agent:t.agent,title:'Directive '+(tasks.length+1),status:t.status,...(t.receipt?{receipt:true}:{}),...(t.handoff?{handoff:{state:t.handoff.state==='created'?'created':'uncertain'}}:{})});}
  for(const [id,a] of Object.entries(s.agents||{})){if(Object.hasOwn(roles,id)&&taskIds.has(a.task)&&statuses.has(a.status)&&freshAgent(a,h))agents[id]={status:a.status,task:taskIds.get(a.task),at:a.at};}
  return {projects:projects.map((p,i)=>({id:ids.get(p.id),name:'Project '+(i+1)})),tasks,agents,teams,verifiedProjects,infrastructure:{ready:h.ready===true,docker:['online','offline','checking'].includes(h.docker)?h.docker:'unconfirmed',n8n:['online','offline','checking','reachable'].includes(h.n8n)?h.n8n:'unconfirmed',checkedAt:h.checkedAt??null,readySince:h.readySince??null}};
 }
@@ -18,7 +18,7 @@ export function viewerHTML(original){
  replace('<section class="action-row">','<section class="action-row"><strong>Private phone viewer · Read only</strong>');
  replace('Live local office','Private live office');
  replace('AI execution requires authenticated runner evidence. No autonomous execution enabled.','Read-only monitoring. Project names and directive contents are hidden.');
- for(const id of ['settings','dispatch','prompt','local-run']){const match=new RegExp('<button id="'+id+'"[^>]*>[^<]*</button>').exec(html);if(!match)throw Error('Viewer button not found: '+id);html=html.replace(match[0],'');}
+ for(const id of ['settings','dispatch','prompt','local-run','github-handoff','github-reconcile','github-result']){const match=new RegExp('<button id="'+id+'"[^>]*>[^<]*</button>').exec(html);if(!match)throw Error('Viewer button not found: '+id);html=html.replace(match[0],'');}
  const employee=/<label>Assign to <select id="employee"[^>]*><\/select><\/label>/.exec(html);if(!employee)throw Error('Viewer employee control missing');html=html.replace(employee[0],'');
  replace('Runtime controls','Runtime status');replace('pending.map(t=>task(t,true))','pending.map(t=>task(t,false))');
  const start=html.indexOf("async function post(url,data,token)"),end=html.indexOf("for(const name of ['Office','Task board','Approvals','Organization'])",start);

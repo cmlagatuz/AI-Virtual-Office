@@ -130,3 +130,6 @@ After running `Start-AI-Office.cmd`, open the extracted application folder, then
 
 ## Phone access
 See [private phone viewing](PHONE-VIEW.md). The normal launcher remains local-only; the optional phone launcher starts a separate read-only port with its own password.
+
+## GitHub worker handoff
+See [GitHub worker handoff](GITHUB-WORKER.md) for real issue dispatch and PR evidence collection. This is a user-directed bridge, not autonomous execution.

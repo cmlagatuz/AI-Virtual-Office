@@ -66,3 +66,6 @@ Windows quick start: extract the Version 1.0.1 source archive and double-click `
 
 ## Private phone monitoring
 Use `Start-Phone-Viewer.cmd` and private Tailscale Serve HTTPS to view the animated office away from your PC. The viewer is opt-in, separately authenticated and read-only, with sensitive project and task contents omitted. See [phone setup](docs/PHONE-VIEW.md).
+
+## Real GitHub work handoff (development)
+Owner-authorized issue creation and verified worker PR evidence are available on the development branch. See [worker handoff](docs/GITHUB-WORKER.md). No private chat automation, merge, deployment or provider spending is enabled.

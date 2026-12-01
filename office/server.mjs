@@ -44,7 +44,7 @@ app.post('/api/decisions',{preHandler:requireOwner},async(req,reply)=>{
  return mutate(s=>{decideRequests(s,{project,tasks,decision},new Date().toISOString(),expectedHeads);});
 });
 function owner(req){const token=process.env.OFFICE_OWNER_TOKEN||'',a=req.headers.authorization||'',b='Bearer '+token;return Boolean(token&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b)))}
-function requireOwner(req,reply){if(!owner(req))return reply.code(401).send({error:'Owner token required'});}
+async function requireOwner(req,reply){if(!owner(req))return reply.code(401).send({error:'Owner token required'});}
 const originalOffice=await readFile(new URL('../demo.html',import.meta.url),'utf8');
 const livePage=liveHTML(originalOffice);
 app.get('/',(req,reply)=>Object.keys(state.verifiedProjects).length?reply.type('text/html').send(livePage):reply.redirect('/setup'));

@@ -82,12 +82,14 @@ jobs:
           Rename-Item office/package-lock.json package-lock.json.ci-test
           try {
             cmd.exe /d /c 'Start-AI-Office.cmd --prepare-only'
-            if ($LASTEXITCODE -eq 0) { throw 'Missing lockfile did not fail closed' }
+            if ($LASTEXITCODE -ne 1) { throw "Missing lockfile returned unexpected exit code: $LASTEXITCODE" }
           } finally {
             Rename-Item office/package-lock.json.ci-test package-lock.json
           }
           foreach ($file in $files) { if ((Get-FileHash $file).Hash -ne $hashes[$file]) { throw "Local fixture modified: $file" } }
           Write-Host 'Windows launcher checks passed: clean install, reuse, repair, missing-lock rejection, preserved configuration and local data.'
+          # The expected negative fixture returns 1. All assertions above must pass before clearing it.
+          exit 0
       - name: Exercise actual Fastify local HTTP API on Windows
         working-directory: office
         run: node --test server.integration.test.mjs

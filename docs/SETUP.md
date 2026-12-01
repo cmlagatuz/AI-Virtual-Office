@@ -143,3 +143,6 @@ After the initial ngrok account setup, place the official standalone executable 
 
 ### Employee configuration errors
 Step 3 shows configured employee count and highlights the affected field. Fill all 11 model names and use integer character limits (ChatGPT 1000–8000; other providers 1000–100000, subject to their own limits). Use the default model button for common settings. If Save finds an invalid employee it returns to Step 3 and focuses the field. No additional provider execution is enabled.
+
+## Draft employee profiles (review branch)
+Step 3 is optional codenames only. Step 5 holds separate optional provider configuration. The eleven draft Markdown files and shared charter in `employee-profiles/` are pending Claude and Owner review; not loaded as active instructions or runtime memory. Existing configured roles retain their settings. Unconfigured employees cannot dispatch. Do not activate draft profiles before exact revision approval.

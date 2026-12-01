@@ -11,11 +11,18 @@ test('actual Fastify local office starts, gates credentials and records only Own
  console.log('Office HTML verified');const setup=await (await request(url+'/setup')).text();assert.ok(setup.includes('Reveal viewer password'));assert.ok(setup.includes('Download n8n automation workflow JSON'));assert.ok(setup.includes('portable ngrok'));assert.ok(setup.includes('Employee provider and identity'));assert.ok(setup.includes('Employee experience journal'));assert.ok(!setup.includes('Save provider settings'));
  console.log('Setup HTML verified');assert.equal((await post('/api/local-credential',{kind:'runner'})).status,401);const cred=await post('/api/local-credential',{kind:'runner'},owner);assert.equal(cred.status,200);assert.equal(cred.headers.get('cache-control'),'no-store');assert.equal((await cred.json()).value,runner);
  const invalidTeam=await post('/api/team',{project:'p',team:{pm:{provider:'ChatGPT',channel:'api',model:''}}},owner);assert.equal(invalidTeam.status,400);const problem=await invalidTeam.json();assert.equal(problem.role,'pm');assert.equal(problem.field,'model');console.log('Credential endpoint and field-specific validation verified');const wf=await request(url+'/api/automation-workflow');assert.equal(wf.status,200);assert.match(wf.headers.get('content-disposition'),/ai-office-automation.json/);assert.equal((await wf.json()).active,false);
+ const makeDependent={project:'p',agent:'pm',title:'Dependent fixture',dependsOn:['a']};
+ assert.equal((await post('/api/tasks',makeDependent,runner)).status,401);
+ for(const dependsOn of [['d'],['missing'],['a','a'],null])assert.ok([400,409].includes((await post('/api/tasks',{...makeDependent,dependsOn},owner)).status));
+ const created=await post('/api/tasks',makeDependent,owner);assert.equal(created.status,200);const dependent=(await created.json()).tasks.at(-1);assert.equal(dependent.dependencyState,'waiting');
+ assert.equal((await post('/api/dispatch',{task:dependent.id},owner)).status,409);
+ assert.equal((await post('/api/github-handoff',{task:dependent.id,authorize:true},owner)).status,409);
  const roster=await post('/api/team',{project:'p',codenames:{pm:'NOVA'}},owner);const rosterState=await roster.json();assert.equal(roster.status,200,JSON.stringify(rosterState));assert.equal(rosterState.teams.p.pm.codename,'NOVA');assert.equal(rosterState.teams.p.pm.provider,'ChatGPT');assert.equal(rosterState.teams.p.ux.provider,'Unconfigured');console.log('Workflow and optional codename roster verified');const body={project:'p',tasks:['a','b'],decision:'approve'};assert.equal((await post('/api/decisions',body,runner)).status,401);
  assert.equal((await post('/api/decisions',{...body,tasks:['a','c']},owner)).status,409);
  assert.equal(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks[0].status,'review');
  assert.equal((await post('/api/decisions',body,owner)).status,200);
- assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.map(t=>t.status),['approved','approved','queued','review','blocked','queued']);
+ assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.map(t=>t.status),['approved','approved','queued','review','blocked','queued','queued']);
+ assert.equal((await (await request(url+'/api/state')).json()).tasks.find(t=>t.id===dependent.id).dependencyState,'ready');
  assert.equal((await post('/api/decisions',body,owner)).status,409);const memory=await post('/api/experience',{project:'p',role:'pm'},owner);assert.equal(memory.status,200);assert.equal((await memory.json()).records.length,2);assert.equal((await post('/api/experience',{project:'p',role:'pm'},runner)).status,401);assert.equal((await (await request(url+'/api/state')).json()).experience,undefined);
  const close={project:'p',task:'interrupted',reason:'Reconciled fixture',confirmedStopped:true};
  assert.equal((await post('/api/task-close',close,runner)).status,401);
@@ -24,7 +31,7 @@ test('actual Fastify local office starts, gates credentials and records only Own
  const closed=await post('/api/task-close',close,owner);assert.equal(closed.status,200);assert.deepEqual(await closed.json(),{closed:true,remoteCancelled:false});
  assert.equal((await post('/api/task-close',close,owner)).status,409);
  assert.equal((await post('/api/task-close',{project:'p',task:'unused',reason:'Not needed'},owner)).status,200);
- assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.slice(-2).map(t=>t.status),['cancelled','cancelled']);
+ assert.deepEqual(JSON.parse(await readFile(join(home,'state.json'),'utf8')).tasks.filter(t=>['interrupted','unused'].includes(t.id)).map(t=>t.status),['cancelled','cancelled']);
  assert.equal((await request(url+'/.env')).status,404);
  }finally{child.kill('SIGKILL');await Promise.race([new Promise(r=>{if(child.exitCode!==null||child.signalCode!==null)r();else child.once('exit',r)}),delay(2000)]);child.stdout.destroy();child.stderr.destroy();child.unref();await rm(home,{recursive:true,force:true});console.log(log);}
 });

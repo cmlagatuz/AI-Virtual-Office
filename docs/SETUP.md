@@ -140,3 +140,6 @@ Use Approvals in the local office: Approve/Reject for one request, Approve All/R
 
 ### One-click portable ngrok
 After the initial ngrok account setup, place the official standalone executable and wizard-generated policy.yml at the application root. Start the phone viewer, then double-click Start-Ngrok-Viewer.cmd. It verifies the exact restricted policy format and the local viewer authentication challenge before launching ngrok on port 5174. It never downloads a binary, changes UAC, or installs software. If the executable is blocked, contact the authorized administrator. Stop the tunnel with Ctrl+C. This launcher does not independently verify OAuth enforcement on the live endpoint; test with an unauthorized account before relying on it.
+
+### Employee configuration errors
+Step 3 shows configured employee count and highlights the affected field. Fill all 11 model names and use integer character limits (ChatGPT 1000–8000; other providers 1000–100000, subject to their own limits). Use the default model button for common settings. If Save finds an invalid employee it returns to Step 3 and focuses the field. No additional provider execution is enabled.

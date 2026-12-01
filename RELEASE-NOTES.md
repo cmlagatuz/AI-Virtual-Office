@@ -1,3 +1,7 @@
+# AI Virtual Office 1.1.0-preview.3
+
+Setup validation identifies the exact employee and field, highlights incomplete rows, shows the count of configured employees, blocks progress to Instructions when fields are incomplete, and validates all roles before registration. Existing project selections retain their verified status. No provider calls are introduced. Windows/n8n and autonomous AI execution remain unqualified.
+
 # AI Virtual Office 1.1.0-preview.2
 
 Corrects the Fastify Owner authorization hook so successful authentication completes instead of hanging. Includes all preview.1 features. Still a testing candidate: live n8n, Windows and autonomous coding execution are not qualified.

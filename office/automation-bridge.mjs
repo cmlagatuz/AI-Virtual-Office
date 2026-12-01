@@ -1,9 +1,11 @@
 import {createServer} from 'node:http';
 import {createHash,timingSafeEqual} from 'node:crypto';
+import {dependencyIndex,dependencyState} from './task-dependencies.mjs';
 // Scheduler belongs to n8n. This endpoint does not run on a timer and has no decision or arbitrary command API.
 export async function automationTick({tasks,projects,teams,verified,ready,invoke,findResult,lastAttempt,now=Date.now()}){
  if(!ready)return {action:'paused',message:'Infrastructure unavailable'};
- const eligible=tasks.filter(t=>t.automation===true&&t.status==='queued'&&verified[t.project]&&teams[t.project]?.[t.agent]&&teams[t.project][t.agent].provider!=='Unconfigured'&&!['pending','uncertain'].includes(t.handoff?.state));
+ const index=dependencyIndex(tasks);
+ const eligible=tasks.filter(t=>dependencyState(t,index)==='ready'&&t.automation===true&&t.status==='queued'&&verified[t.project]&&teams[t.project]?.[t.agent]&&teams[t.project][t.agent].provider!=='Unconfigured'&&!['pending','uncertain'].includes(t.handoff?.state));
  eligible.sort((a,b)=>(lastAttempt.get(a.id)||0)-(lastAttempt.get(b.id)||0)||a.createdAt.localeCompare(b.createdAt));
  const t=eligible[0];if(!t)return {action:'idle',message:'No eligible authorized directives'};
  if(now-(lastAttempt.get(t.id)||0)<50000)return {action:'cooldown',message:'Awaiting next scheduled check'};

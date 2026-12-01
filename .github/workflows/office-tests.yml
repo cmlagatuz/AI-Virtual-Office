@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, feature/phone-view-v1.0.1, feature/employee-profile-review]
   pull_request:
-    branches: [main, feature/employee-profile-review]
+    branches: [main, feature/employee-profile-review, review/claude-stabilization]
 permissions:
   contents: read
 jobs:

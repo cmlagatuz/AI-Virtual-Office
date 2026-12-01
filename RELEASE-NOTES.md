@@ -1,0 +1,29 @@
+# AI Virtual Office v1.0.0-preview.1
+
+First Windows local acceptance-test package. This is a pre-release, not a production-ready autonomous AI workforce.
+
+## Install and start
+
+1. Download the versioned source ZIP from GitHub and extract it to a new folder.
+2. Install Node.js 24 LTS if not already installed.
+3. Double-click `Start-AI-Office.cmd`. It prepares missing local configuration and application dependencies only. It does not install Docker or n8n or overwrite an existing .env file.
+4. Open http://localhost:5173 (or the address printed by the server).
+5. The wizard detects existing healthy Docker/n8n services and skips their installation page. If they are stopped, start the existing services; do not create a second container.
+6. Register an authorized GitHub repository or local directory, choose the models for all 11 roles and save. Open office/.env privately to obtain the generated local Owner token. Download the role instructions.
+7. At Step 5 click Download AI Office workflow JSON. Import in n8n, configure Header Auth with Authorization: Bearer followed by the separate OFFICE_RUNNER_TOKEN from office/.env, and activate the workflow. Verify project access and n8n, then enter the office.
+
+See [SETUP.md](docs/SETUP.md). Preserve existing data and credentials; never share or commit .env.
+
+## Included
+
+- Owner's enhanced HTML and embedded artwork, unchanged.
+- Live local office, task board, organization and Owner task decisions.
+- Six-step wizard with automatic prerequisite skipping and direct n8n JSON download.
+- Project-specific employee/provider settings and character-bounded instruction files.
+- Local authenticated directive receipts and optional explicitly enabled metadata-only Ollama analysis.
+
+## Acceptance status
+
+The preceding revision passed 13 isolated infrastructure/wizard assertions with mocked Docker and HTTP. Previous standalone demo and local-runner tests covered subsets of behavior. Actual Windows launcher execution, live Fastify startup, Docker/n8n workflow import and end-to-end browser integration have not been qualified. The imported workflow acknowledges directives; it does not invoke ChatGPT/Codex/Claude Code or write repositories. Provider choices are configuration only until authenticated execution adapters exist. No production deployment or automatic spending is enabled.
+
+Keep testing on a nonproduction project with no destructive permissions.

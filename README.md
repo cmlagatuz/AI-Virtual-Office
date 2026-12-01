@@ -1,5 +1,7 @@
 # AI Virtual Office
 
+**First test version: v1.0.0-preview.1** — [Release notes and quick start](RELEASE-NOTES.md).
+
 A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
 ## Interactive offline demo

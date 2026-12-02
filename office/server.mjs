@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import {decideRequests} from './approvals.mjs';
 import {beginLocalEvidence,bindLocalResult} from './local-evidence.mjs';
 import {recoverInterrupted,closeLocalTask} from './task-lifecycle.mjs';
+import {taskScope,canDispatch,canStartWork,reserveDispatch,reserveWork,assertAttempt,acknowledgeDispatch,finishWork,markUncertain,setLocalAgent,invalidateAuthorization,captureHandoff,assertHandoff} from './attempt-policy.mjs';
 import {dependencyIndex,dependencyState,dependenciesReady,validateDependencies,assertPersistedTasks} from './task-dependencies.mjs';
 import {recordOutcomes,recordLesson,employeeExperience} from './experience.mjs';
 import {createAutomationBridge,automationTick} from './automation-bridge.mjs';
@@ -21,7 +22,7 @@ const file=resolve(home,'state.json');
 let state={projects:[],tasks:[],agents:{},updatedAt:null};
 try{state=JSON.parse(await readFile(file,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
 assertPersistedTasks(state);
-state.teams??={};state.verifiedProjects??={};
+state.teams??={};state.verifiedProjects??={};state.authorizationEpochs??={};
 if(recoverInterrupted(state)){state.updatedAt=new Date().toISOString();await writeFile(file+'.tmp',JSON.stringify(state),{mode:0o600});await rename(file+'.tmp',file);}
 const clients=new Set(), roles=['pm','ux','if','ib','iq','epm','ef','eb','eq','devops','marketing'];
 let infrastructure=initialHealth(), healthTimer, stopped=false;
@@ -37,7 +38,10 @@ app.get('/api/state',()=>snapshot());
 app.get('/api/events',(req,reply)=>{reply.hijack();reply.raw.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});clients.add(reply.raw);reply.raw.write('data: '+JSON.stringify(snapshot())+'\n\n');const t=setInterval(()=>reply.raw.write(': heartbeat\n\n'),15000);reply.raw.on('close',()=>{clearInterval(t);clients.delete(reply.raw)})});
 app.post('/api/projects',{preHandler:requireOwner},async(req,reply)=>{const {name,type,source}=req.body||{};if(typeof name!=='string'||!name.trim()||name.length>100||typeof source!=='string'||source.length>1000||!['github','local'].includes(type))return reply.code(400).send({error:'Invalid project'});let location=source;if(type==='github'){let u;try{u=new URL(source)}catch{return reply.code(400).send({error:'Invalid URL'})}if(u.origin!=='https://github.com'||u.username||u.password||u.search||u.hash||!/^\/[\w.-]+\/[\w.-]+\/?$/.test(u.pathname))return reply.code(400).send({error:'Use a GitHub repository URL'});location=u.origin+u.pathname.replace(/\/$/,'')}else{if(!isAbsolute(source))return reply.code(400).send({error:'Use an absolute local folder path'});try{location=await realpath(source);if(!(await stat(location)).isDirectory())throw Error()}catch{return reply.code(400).send({error:'Folder not accessible to local server'})}}let projectId;const result=await mutate(s=>{let p=s.projects.find(p=>p.source===location);if(!p){p={id:randomUUID(),name:name.trim(),type,source:location};s.projects.push(p);}projectId=p.id;});return {...result,projectId}});
 app.post('/api/tasks',{preHandler:requireOwner},async(req,reply)=>{const {project,agent,title,automation,dependsOn}=req.body||{};if(!state.verifiedProjects[project]||!state.projects.some(p=>p.id===project)||!roles.includes(agent)||!state.teams[project]?.[agent]||typeof title!=='string'||!title.trim()||title.length>500)return reply.code(400).send({error:'Invalid directive'});return mutate(s=>{if(!s.verifiedProjects[project]||!s.teams[project]?.[agent])throw Object.assign(Error('Project configuration changed'),{statusCode:409});const id=randomUUID(),dependencies=validateDependencies(s.tasks,project,id,dependsOn);s.tasks.push({id,project,agent,title:title.trim(),status:'queued',dependsOn:dependencies,automation:automation===true,createdAt:new Date().toISOString()})})});
-app.post('/api/agent-event',async(req,reply)=>{const token=process.env.OFFICE_AGENT_EVENT_TOKEN||'', supplied=req.headers.authorization||'';const expected='Bearer '+token;if(!token||token===process.env.OFFICE_RUNNER_TOKEN||token===process.env.OFFICE_OWNER_TOKEN||Buffer.byteLength(supplied)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return reply.code(401).send({error:'Runner authentication required'});if(!effectiveHealth(infrastructure).ready)return reply.code(503).send({error:'Docker and n8n must be ready'});const {agent,task,status}=req.body||{};if(!roles.includes(agent)||!['working','completed','blocked','review','idle'].includes(status)||((status!=='idle'||task)&&!state.tasks.some(t=>t.id===task&&t.agent===agent)))return reply.code(400).send({error:'Invalid event'});return mutate(s=>{if(!effectiveHealth(infrastructure).ready)throw Object.assign(Error('Infrastructure unavailable'),{statusCode:503});const t=s.tasks.find(t=>t.id===task&&t.agent===agent);if(t&&!dependenciesReady(s.tasks,t))throw Object.assign(Error('Prerequisites not accepted'),{statusCode:409});if(t&&t.handoff)throw Object.assign(Error('GitHub handoff requires verified PR evidence'),{statusCode:409});if(t&&activeLocal===t.id)throw Object.assign(Error('Local runner owns this task'),{statusCode:409});if(t&&['blocked','cancelled','completed','review','approved','rejected'].includes(t.status))throw Object.assign(Error('Task already submitted or decided'),{statusCode:409});if(t&&status==='idle')throw Object.assign(Error('Idle reports must not reference a task'),{statusCode:400});const next=status==='completed'?'review':status;if(t)t.status=next;s.agents[agent]={status:next,task:task||null,at:Date.now()}})});
+// Shared bearer credentials cannot authenticate a particular role/project/attempt.
+ // Until a scoped runner protocol is qualified, reject ALL external status events,
+ // including idle and completed, without touching state or refreshing telemetry.
+app.post('/api/agent-event',async(req,reply)=>reply.code(403).send({error:'Runner event ingress disabled: scoped attempt authentication is not implemented'}));
 // Records an Owner task decision only; never triggers deployment or execution.
 app.post('/api/decisions',{preHandler:requireOwner},async(req,reply)=>{
  const {project,tasks,decision}=req.body||{},expectedHeads=new Map();
@@ -64,46 +68,74 @@ app.get('/api/instructions',(req,reply)=>{const {project,agent}=req.query;const 
 app.post('/api/team',{preHandler:requireOwner},async(req,reply)=>{
  const {project,team,codenames}=req.body||{},p=state.projects.find(x=>x.id===project);if(!p)return reply.code(404).send({error:'Unknown project'});let config;
  try{config=codenames!==undefined?rosterFromCodenames(codenames,state.teams[p.id]):validateTeam(team);for(const id of roles)if(config[id].provider!=='Unconfigured')instructions(p,id,config[id])}catch(e){return reply.code(400).send({error:e.message,...(e.role?{role:e.role,field:e.field}:{})})}
- return mutate(s=>{s.teams[p.id]=config;delete s.verifiedProjects[p.id];s.setupComplete=Object.keys(s.verifiedProjects).length>0;});
+ return mutate(s=>{s.teams[p.id]=config;delete s.verifiedProjects[p.id];invalidateAuthorization(s,p.id);s.setupComplete=Object.keys(s.verifiedProjects).length>0;});
 });
-async function callWorkflow(body){if(!effectiveHealth(infrastructure).ready)throw Error('Docker and n8n not ready');const token=process.env.OFFICE_RUNNER_TOKEN;if(!token||token===process.env.OFFICE_OWNER_TOKEN)throw Error('Set a separate OFFICE_RUNNER_TOKEN on host');const port=Number(process.env.OFFICE_N8N_PORT||5678);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid n8n port');const nonce=randomUUID(),payload={protocol:'ai-office-v1',nonce,...body};const r=await fetch('http://127.0.0.1:'+port+'/webhook/ai-office-intake',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Workflow did not accept request (HTTP '+r.status+')');const raw=await r.json(),j=Array.isArray(raw)?raw[0]:raw;if(j?.protocol!==payload.protocol||j.nonce!==nonce||j.kind!==(body.kind==='ping'?'pong':'receipt')||(body.kind==='directive'&&(j.taskId!==body.taskId||j.status!=='received_not_executed')))throw Error('Unexpected workflow response');return j;}
-app.post('/api/workflow-check',{preHandler:requireOwner},async(req,reply)=>{try{const project=req.body?.project;if(!state.projects.some(p=>p.id===project)||!state.teams[project])throw Error('Configure the selected project team first');const p=state.projects.find(x=>x.id===project),configured=JSON.stringify(state.teams[project]);const metadata=await projectMetadata(p);await callWorkflow({kind:'ping'});await mutate(s=>{if(JSON.stringify(s.teams[project])!==configured||!effectiveHealth(infrastructure).ready)throw Error('Configuration or infrastructure changed; verify again');s.projects.find(x=>x.id===project).connection={...metadata,checkedAt:new Date().toISOString()};s.verifiedProjects[project]=new Date().toISOString();s.setupComplete=true});return {verified:true,metadata}}catch(e){return reply.code(503).send({error:e.message})}});
+async function callWorkflow(body,nonce=randomUUID()){if(!effectiveHealth(infrastructure).ready)throw Error('Docker and n8n not ready');const token=process.env.OFFICE_RUNNER_TOKEN;if(!token||token===process.env.OFFICE_OWNER_TOKEN)throw Error('Set a separate OFFICE_RUNNER_TOKEN on host');const port=Number(process.env.OFFICE_N8N_PORT||5678);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid n8n port');const payload={protocol:'ai-office-v1',nonce,...body};const r=await fetch('http://127.0.0.1:'+port+'/webhook/ai-office-intake',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Workflow did not accept request (HTTP '+r.status+')');const raw=await r.json(),j=Array.isArray(raw)?raw[0]:raw;if(j?.protocol!==payload.protocol||j.nonce!==nonce||j.kind!==(body.kind==='ping'?'pong':'receipt')||(body.kind==='directive'&&(j.taskId!==body.taskId||j.status!=='received_not_executed')))throw Error('Unexpected workflow response');return j;}
+app.post('/api/workflow-check',{preHandler:requireOwner},async(req,reply)=>{try{const project=req.body?.project;if(!state.projects.some(p=>p.id===project)||!state.teams[project])throw Error('Configure the selected project team first');const p=state.projects.find(x=>x.id===project),configured=JSON.stringify(state.teams[project]),epoch=state.authorizationEpochs[project];const metadata=await projectMetadata(p);await callWorkflow({kind:'ping'});await mutate(s=>{if(JSON.stringify(s.teams[project])!==configured||s.authorizationEpochs[project]!==epoch||!effectiveHealth(infrastructure).ready)throw Error('Configuration or infrastructure changed; verify again');s.projects.find(x=>x.id===project).connection={...metadata,checkedAt:new Date().toISOString()};invalidateAuthorization(s,project);s.verifiedProjects[project]=new Date().toISOString();s.setupComplete=true});return {verified:true,metadata}}catch(e){return reply.code(503).send({error:e.message})}});
 app.post('/api/project-check',{preHandler:requireOwner},async(req,reply)=>{const p=state.projects.find(x=>x.id===req.body?.project);if(!p)return reply.code(404).send({error:'Unknown project'});try{const metadata=await projectMetadata(p);await mutate(s=>{s.projects.find(x=>x.id===p.id).connection={...metadata,checkedAt:new Date().toISOString()}});return {metadata};}catch(e){return reply.code(503).send({error:'Project access not verified: '+e.message})}});
 let activeLocal=null;
+const health=()=>effectiveHealth(infrastructure);
 app.post('/api/local-run',{preHandler:requireOwner},async(req,reply)=>{
  const t=state.tasks.find(x=>x.id===req.body?.task),c=t&&state.teams[t.project]?.[t.agent],p=t&&state.projects.find(x=>x.id===t.project);
  if(process.env.OFFICE_LOCAL_INFERENCE!=='1'||req.body?.authorize!==true)return reply.code(403).send({error:'Explicit local inference authorization required'});
- if(activeLocal||!t||!dependenciesReady(state.tasks,t)||!c||!p||c.provider!=='Ollama'||t.handoff||t.status!=='queued'||!t.receipt||!state.verifiedProjects[t.project])return reply.code(409).send({error:'Choose an acknowledged queued Ollama directive; only one local run at a time'});
- if(!effectiveHealth(infrastructure).ready)return reply.code(503).send({error:'Infrastructure unavailable'});
- activeLocal=t.id;let timer,controller=new AbortController(),begun=false;
- try{const metadata=await projectMetadata(p);await localModel(c.model);const epoch=effectiveHealth(infrastructure).readySince;await mutate(s=>{if(!effectiveHealth(infrastructure).ready||!s.verifiedProjects[t.project]||JSON.stringify(s.teams[t.project]?.[t.agent])!==JSON.stringify(c)||s.tasks.find(x=>x.id===t.id).status!=='queued'||!dependenciesReady(s.tasks,s.tasks.find(x=>x.id===t.id)))throw Error('Task no longer eligible');const x=s.tasks.find(x=>x.id===t.id);beginLocalEvidence(x,c.model);x.status='working';s.agents[t.agent]={status:'working',task:t.id,at:Date.now()};});begun=true;
- timer=setInterval(()=>{const h=effectiveHealth(infrastructure);if(!h.ready||h.readySince!==epoch)controller.abort();},500);
- const timeout=setTimeout(()=>controller.abort(),90000);let result;try{result=await inferLocal({model:c.model,title:t.title,role:roleNames[t.agent],metadata},{signal:controller.signal});}finally{clearTimeout(timeout);}
- if(controller.signal.aborted||!effectiveHealth(infrastructure).ready||effectiveHealth(infrastructure).readySince!==epoch)throw Error('Infrastructure interrupted');
- await mutate(s=>{const x=s.tasks.find(x=>x.id===t.id);if(x.status!=='working'||!effectiveHealth(infrastructure).ready||effectiveHealth(infrastructure).readySince!==epoch)throw Error('Task or infrastructure changed during run');x.result=bindLocalResult(x,result);x.status='review';s.agents[t.agent]={status:'review',task:t.id,at:Date.now()};});return {result};
- }catch(e){if(begun)await mutate(s=>{const x=s.tasks.find(x=>x.id===t.id);if(x.status==='working'){x.status='blocked';x.blocker='Local inference interrupted or failed';s.agents[t.agent]={status:'blocked',task:t.id,at:Date.now()};}});return reply.code(503).send({error:'Local run failed; no repository changes made'});}finally{clearInterval(timer);activeLocal=null;}
+ if(activeLocal||!t||!canStartWork(state,t)||!c||!p||c.provider!=='Ollama'||(c.channel??'api')!=='api')return reply.code(409).send({error:'Choose a currently authorized acknowledged Ollama directive; only one local run at a time'});
+ if(!health().ready)return reply.code(503).send({error:'Infrastructure unavailable'});
+ activeLocal=t.id;const scope=taskScope(state,t),controller=new AbortController();let timer,timeout,attempt;
+ try{
+  await mutate(s=>{attempt=reserveWork(s,t.id,'local',scope,health());});
+  assertAttempt(state,attempt,health());
+  const metadata=await projectMetadata(p);await localModel(c.model);
+  await mutate(s=>{const x=assertAttempt(s,attempt,health());beginLocalEvidence(x,c.model,new Date().toISOString(),attempt.id);x.status='working';setLocalAgent(s,x,attempt,'working');});
+  assertAttempt(state,attempt,health(),Date.now(),'working');
+  timer=setInterval(()=>{try{assertAttempt(state,attempt,health(),Date.now(),'working')}catch{controller.abort()}},500);
+  timeout=setTimeout(()=>controller.abort(),90000);
+  const result=await inferLocal({model:c.model,title:t.title,role:roleNames[t.agent],metadata},{signal:controller.signal});
+  if(controller.signal.aborted)throw Error('Local attempt interrupted');
+  await mutate(s=>{if(controller.signal.aborted)throw Error('Local attempt interrupted');finishWork(s,attempt,health(),'working',x=>{if(x.localRun?.attemptId!==attempt.id)throw Error('Local attempt changed');x.result=bindLocalResult(x,result);x.status='review';setLocalAgent(s,x,attempt,'review');});});
+  return {result};
+ }catch(e){if(attempt)await mutate(s=>{markUncertain(s,attempt);});return reply.code(503).send({error:'Local run failed or uncertain; no automatic replay or repository changes'});}
+ finally{clearInterval(timer);clearTimeout(timeout);activeLocal=null;}
 });
 const dispatching=new Set();
-app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{const id=req.body?.task,t=state.tasks.find(t=>t.id===id);if(!t||t.status!=='queued'||t.receipt||dispatching.has(id)||!dependenciesReady(state.tasks,t))return reply.code(409).send({error:'Task not eligible'});const c=state.teams[t.project]?.[t.agent];if(!state.verifiedProjects[t.project]||!c||c.provider==='Unconfigured')return reply.code(400).send({error:'Employee not configured'});dispatching.add(id);try{await callWorkflow({kind:'directive',taskId:id,agent:t.agent,provider:c.provider,model:c.model,channel:c.channel??(c.provider==='Ollama'?'api':'web'),title:t.title});await mutate(s=>{const x=s.tasks.find(t=>t.id===id);x.receipt={at:new Date().toISOString(),status:'received_not_executed'};});return {received:true,executed:false};}catch(e){return reply.code(503).send({error:e.message})}finally{dispatching.delete(id)}});
+app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{
+ const id=req.body?.task,t=state.tasks.find(t=>t.id===id);
+ if(!t||dispatching.has(id)||!canDispatch(state,t))return reply.code(409).send({error:'Task not eligible'});
+ if(!health().ready)return reply.code(503).send({error:'Infrastructure unavailable'});
+ const c=state.teams[t.project][t.agent],scope=taskScope(state,t);dispatching.add(id);let attempt;
+ try{
+  await mutate(s=>{attempt=reserveDispatch(s,id,scope,health());});
+  assertAttempt(state,attempt,health());
+  const receipt=await callWorkflow({kind:'directive',taskId:id,agent:t.agent,provider:c.provider,model:c.model,channel:c.channel??(c.provider==='Ollama'?'api':'web'),title:t.title},attempt.id);
+  await mutate(s=>{acknowledgeDispatch(s,attempt,health(),receipt);});
+  return {received:true,executed:false};
+ }catch(e){if(attempt)await mutate(s=>{markUncertain(s,attempt);});return reply.code(e.statusCode||503).send({error:'Dispatch rejected or uncertain; reconcile without replay'});}
+ finally{dispatching.delete(id);}
+});
 const handoffBusy=new Set();
 app.post('/api/github-handoff',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project),c=t&&state.teams[t.project]?.[t.agent];
  if(req.body?.authorize!==true)return reply.code(403).send({error:'Explicit issue publication authorization required'});
- if(!t||!dependenciesReady(state.tasks,t)||!p||p.type!=='github'||!c||c.provider==='Unconfigured'||c.channel==='api'||!state.verifiedProjects[t.project]||!t.receipt||t.status!=='queued'||t.handoff||activeLocal===id||handoffBusy.has(id)||!effectiveHealth(infrastructure).ready)return reply.code(409).send({error:'Choose a queued Web-mode GitHub directive with an n8n receipt and healthy infrastructure'});
- handoffBusy.add(id);let reserved=false;
- try{const bridge=githubBridge(),plan=await bridge.prepare(p);await mutate(s=>{const x=s.tasks.find(x=>x.id===id);if(x.status!=='queued'||!dependenciesReady(s.tasks,x)||x.handoff||activeLocal===id||!s.verifiedProjects[t.project]||JSON.stringify(s.teams[t.project]?.[t.agent])!==JSON.stringify(c)||!effectiveHealth(infrastructure).ready)throw Error('Task no longer eligible');x.handoff={state:'pending',plan,at:new Date().toISOString()};});reserved=true;
- const issue=await bridge.create(plan,t,c,roleNames[t.agent]);await mutate(s=>{const x=s.tasks.find(x=>x.id===id);x.handoff={...x.handoff,state:'created',issue};});return {issue,executed:false};
- }catch(e){if(reserved)await mutate(s=>{const x=s.tasks.find(x=>x.id===id);if(x.handoff?.state==='pending')x.handoff.state='uncertain';});return reply.code(503).send({error:reserved?'Issue publication uncertain. Check GitHub and reconcile the existing issue; do not duplicate.':e.message});}finally{handoffBusy.delete(id);}
+ if(!t||!canStartWork(state,t)||!p||p.type!=='github'||!c||c.provider==='Ollama'||c.channel==='api'||activeLocal===id||handoffBusy.has(id)||!health().ready)return reply.code(409).send({error:'Choose a currently authorized acknowledged Web-mode GitHub directive'});
+ const scope=taskScope(state,t);handoffBusy.add(id);let attempt;
+ try{
+  const bridge=githubBridge(),plan=await bridge.prepare(p);
+  await mutate(s=>{attempt=reserveWork(s,id,'handoff',scope,health());const x=s.tasks.find(x=>x.id===id);x.handoff={state:'pending',plan,at:new Date().toISOString(),attemptId:attempt.id};});
+  assertAttempt(state,attempt,health());
+  const issue=await bridge.create(plan,t,c,roleNames[t.agent]);
+  await mutate(s=>{finishWork(s,attempt,health(),'queued',x=>{x.handoff={...x.handoff,state:'created',issue};});});
+  return {issue,executed:false};
+ }catch(e){if(attempt)await mutate(s=>{markUncertain(s,attempt);});return reply.code(503).send({error:attempt?'Issue publication uncertain. Reconcile the existing issue; do not duplicate.':'Issue preparation failed; no publication attempted'});}
+ finally{handoffBusy.delete(id);}
 });
 app.post('/api/github-reconcile',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project);
- if(!t||!p||t.status!=='queued'||!['pending','uncertain'].includes(t.handoff?.state)||handoffBusy.has(id))return reply.code(409).send({error:'No uncertain handoff to reconcile'});
- handoffBusy.add(id);try{const issue=await githubBridge().reconcile(p,t,req.body.number);await mutate(s=>{const x=s.tasks.find(x=>x.id===id);if(x.status!=='queued'||!['pending','uncertain'].includes(x.handoff?.state))throw Error('Task changed');x.handoff={...x.handoff,state:'created',issue};});return {issue};}catch(e){return reply.code(503).send({error:e.message})}finally{handoffBusy.delete(id)}
+ if(!t||!p||t.status!=='queued'||t.workAttempt?.state==='reserved'||!['pending','uncertain'].includes(t.handoff?.state)||handoffBusy.has(id))return reply.code(409).send({error:'No uncertain handoff to reconcile'});
+ handoffBusy.add(id);try{const fence=captureHandoff(state,t,['pending','uncertain']);const issue=await githubBridge().reconcile(p,t,req.body.number);await mutate(s=>{const x=assertHandoff(s,fence,['pending','uncertain']);x.handoff={...x.handoff,state:'created',issue};});return {issue};}catch(e){return reply.code(e.statusCode||503).send({error:'Handoff reconciliation failed or authorization changed'});}finally{handoffBusy.delete(id);}
 });
 app.post('/api/github-result',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project);
- if(!t||!dependenciesReady(state.tasks,t)||!p||!state.verifiedProjects[t.project]||t.status!=='queued'||t.handoff?.state!=='created'||handoffBusy.has(id))return reply.code(409).send({error:'No eligible GitHub handoff'});
- handoffBusy.add(id);try{const evidence=await githubBridge().verify(p,t,req.body.number);await mutate(s=>{const x=s.tasks.find(x=>x.id===id);if(x.status!=='queued'||!dependenciesReady(s.tasks,x)||x.handoff?.state!=='created'||!s.verifiedProjects[x.project])throw Error('Task changed');x.evidence=evidence;x.status='review';});return {evidence};}catch(e){return reply.code(503).send({error:e.message})}finally{handoffBusy.delete(id)}
+ if(!t||!p||t.status!=='queued'||t.workAttempt?.state==='reserved'||t.handoff?.state!=='created'||handoffBusy.has(id))return reply.code(409).send({error:'No eligible GitHub handoff'});
+ handoffBusy.add(id);try{const fence=captureHandoff(state,t,['created']);const evidence=await githubBridge().verify(p,t,req.body.number);await mutate(s=>{const x=assertHandoff(s,fence,['created']);x.evidence=evidence;x.status='review';});return {evidence};}catch(e){return reply.code(e.statusCode||503).send({error:'GitHub result unavailable or authorization changed'});}finally{handoffBusy.delete(id);}
 });
 // Owner-only local closure. Never claim remote cancellation or replay a directive.
 app.post('/api/task-close',{preHandler:requireOwner},async(req,reply)=>{
@@ -130,7 +162,7 @@ if(process.env.OFFICE_N8N_AUTOMATION==='1'){
   const lastAttempt=new Map();
   // Internal fixed action allowlist. No Owner approval route, no command execution, no arbitrary URL.
   const invoke=async(url,payload)=>{if(!['/api/dispatch','/api/github-handoff','/api/github-result','/api/local-run'].includes(url))throw Error('Unsupported scheduler action');const r=await app.inject({method:'POST',url,headers:{host:'localhost:'+port,authorization:'Bearer '+ownerToken,'content-type':'application/json'},payload});if(r.statusCode>=400)throw Error(r.json().error||'Action rejected');return r.json();};
-  automationServer=createAutomationBridge({token,tick:async()=>{try{const result=await automationTick({tasks:state.tasks,projects:state.projects,teams:state.teams,verified:state.verifiedProjects,ready:effectiveHealth(infrastructure).ready,invoke,findResult:(p,t)=>githubBridge().findResult(p,t),lastAttempt});automationStatus={enabled:true,lastTick:Date.now(),message:result.message};broadcast();return result;}catch(e){automationStatus={enabled:true,lastTick:Date.now(),message:'Blocked: '+String(e.message).slice(0,200)};broadcast();throw e;}}});
+  automationServer=createAutomationBridge({token,tick:async()=>{try{const result=await automationTick({tasks:state.tasks,projects:state.projects,teams:state.teams,verified:state.verifiedProjects,authorizationEpochs:state.authorizationEpochs,ready:effectiveHealth(infrastructure).ready,invoke,findResult:(p,t)=>githubBridge().findResult(p,t),lastAttempt});automationStatus={enabled:true,lastTick:Date.now(),message:result.message};broadcast();return result;}catch(e){automationStatus={enabled:true,lastTick:Date.now(),message:'Blocked: '+String(e.message).slice(0,200)};broadcast();throw e;}}});
   automationServer.on('error',()=>{automationStatus={enabled:false,lastTick:null,message:'Automation listener unavailable'};broadcast()});automationServer.listen(5175,'127.0.0.1',()=>{automationStatus={enabled:true,lastTick:null,message:'Awaiting n8n scheduler tick'};broadcast()});
  }catch{automationStatus={enabled:false,lastTick:null,message:'Automation setup incomplete'};}
 }

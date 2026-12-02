@@ -18,16 +18,17 @@ export function taskScope(s,t){
 }
 const clean=t=>t&&t.status==='queued'&&t.evidence===undefined&&t.result===undefined&&t.decision===undefined&&t.localRun===undefined&&t.handoff===undefined&&t.workAttempt===undefined;
 export function canDispatch(s,t){return Boolean(clean(t)&&t.dispatchAttempt===undefined&&t.receipt===undefined&&taskScope(s,t));}
-const recordOK=(a,t,kind)=>a&&a.version===1&&uuid(a.id)&&a.kind===kind&&a.taskId===t.id&&a.projectId===t.project&&a.agent===t.agent&&typeof a.scope==='string'&&/^[a-f0-9]{64}$/.test(a.scope)&&Number.isSafeInteger(a.startedAt)&&Number.isSafeInteger(a.expiresAt)&&a.expiresAt>a.startedAt&&Number.isSafeInteger(a.healthEpoch);
+const recordOK=(a,t,kind)=>a&&a.version===1&&uuid(a.id)&&a.kind===kind&&a.taskId===t.id&&a.projectId===t.project&&a.agent===t.agent&&typeof a.scope==='string'&&/^[a-f0-9]{64}$/.test(a.scope)&&Number.isSafeInteger(a.startedAt)&&a.startedAt>=0&&a.startedAt<=8640000000000000-120000&&a.expiresAt===a.startedAt+120000&&Number.isSafeInteger(a.healthEpoch)&&a.healthEpoch>=0;
 export function receiptCurrent(s,t){
  const a=t?.dispatchAttempt,r=t?.receipt;
  return Boolean(t&&recordOK(a,t,'dispatch')&&a.state==='acknowledged'&&a.scope===taskScope(s,t)&&Number.isSafeInteger(a.finishedAt)&&a.finishedAt>=a.startedAt&&a.finishedAt<=a.expiresAt&&r&&r.status==='received_not_executed'&&r.attemptId===a.id&&r.at===new Date(a.finishedAt).toISOString());
 }
 export function canStartWork(s,t){return Boolean(clean(t)&&receiptCurrent(s,t));}
+export function canCollectAutomatically(s,t){const a=t?.workAttempt;return Boolean(t?.status==='queued'&&t.handoff?.state==='created'&&recordOK(a,t,'handoff')&&a.state==='completed'&&a.scope===taskScope(s,t)&&Number.isSafeInteger(a.finishedAt)&&a.finishedAt>=a.startedAt&&a.finishedAt<=a.expiresAt&&t.handoff.attemptId===a.id&&receiptCurrent(s,t));}
 const get=(s,id)=>{const i=indexOf(s),t=i.get(id);if(i.invalid||!t)throw bad();return t;};
-const healthOK=h=>h?.ready===true&&Number.isSafeInteger(h.readySince);
+const healthOK=h=>h?.ready===true&&Number.isSafeInteger(h.readySince)&&h.readySince>=0;
 function make(t,kind,scope,h,now,id){
- if(!scope||!healthOK(h)||!Number.isSafeInteger(now)||!uuid(id))throw bad();
+ if(!scope||!healthOK(h)||!Number.isSafeInteger(now)||now<0||now>8640000000000000-120000||!uuid(id))throw bad();
  return {version:1,id,kind,taskId:t.id,projectId:t.project,agent:t.agent,scope,healthEpoch:h.readySince,startedAt:now,expiresAt:now+120000,state:'reserved'};
 }
 export function reserveDispatch(s,id,expectedScope,h,now=Date.now(),attemptId=randomUUID()){
@@ -67,6 +68,7 @@ export function markUncertain(s,a,now=Date.now()){
 }
 export function setLocalAgent(s,t,a,status,now=Date.now()){
  const current=own(s.agents,t.agent);
+ if(status==='working'&&current?.status==='working'&&(current.task!==t.id||current.project!==t.project||current.attemptId!==a.id))throw bad();
  if(status==='working'||current?.task===t.id&&current.project===t.project&&current.attemptId===a.id)s.agents[t.agent]={status,task:t.id,project:t.project,attemptId:a.id,at:now};
 }
 export function clearAgent(s,t,attemptId){
@@ -91,7 +93,7 @@ export function recoverAttempts(s,now=Date.now()){
 // Read-only GitHub reconciliation/result collection: compare full handoff identity and current scope
 // around the external read. This cannot create an issue or imply worker execution.
 export function captureHandoff(s,t,states){
- const scope=taskScope(s,t);if(!scope||t.status!=='queued'||!states.includes(t.handoff?.state))throw bad();
+ const scope=taskScope(s,t);if(!scope||t.status!=='queued'||!states.includes(t.handoff?.state)||t.workAttempt?.state==='reserved'||t.localRun!==undefined||t.result!==undefined||t.evidence!==undefined||t.decision!==undefined)throw bad();
  return {taskId:t.id,scope,handoff:digest(t.handoff)};
 }
 export function assertHandoff(s,fence,states){

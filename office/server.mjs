@@ -75,10 +75,12 @@ app.post('/api/workflow-check',{preHandler:requireOwner},async(req,reply)=>{try{
 app.post('/api/project-check',{preHandler:requireOwner},async(req,reply)=>{const p=state.projects.find(x=>x.id===req.body?.project);if(!p)return reply.code(404).send({error:'Unknown project'});try{const metadata=await projectMetadata(p);await mutate(s=>{s.projects.find(x=>x.id===p.id).connection={...metadata,checkedAt:new Date().toISOString()}});return {metadata};}catch(e){return reply.code(503).send({error:'Project access not verified: '+e.message})}});
 let activeLocal=null;
 const health=()=>effectiveHealth(infrastructure);
+// Internal scheduler supplies the scope from its selection; manual Owner requests may omit it.
+const requestedScope=(req,t)=>req.body?.expectedScope===undefined||req.body.expectedScope===taskScope(state,t);
 app.post('/api/local-run',{preHandler:requireOwner},async(req,reply)=>{
  const t=state.tasks.find(x=>x.id===req.body?.task),c=t&&state.teams[t.project]?.[t.agent],p=t&&state.projects.find(x=>x.id===t.project);
  if(process.env.OFFICE_LOCAL_INFERENCE!=='1'||req.body?.authorize!==true)return reply.code(403).send({error:'Explicit local inference authorization required'});
- if(activeLocal||!t||!canStartWork(state,t)||!c||!p||c.provider!=='Ollama'||(c.channel??'api')!=='api')return reply.code(409).send({error:'Choose a currently authorized acknowledged Ollama directive; only one local run at a time'});
+ if(activeLocal||!t||!requestedScope(req,t)||!canStartWork(state,t)||!c||!p||c.provider!=='Ollama'||(c.channel??'api')!=='api')return reply.code(409).send({error:'Choose a currently authorized acknowledged Ollama directive; only one local run at a time'});
  if(!health().ready)return reply.code(503).send({error:'Infrastructure unavailable'});
  activeLocal=t.id;const scope=taskScope(state,t),controller=new AbortController();let timer,timeout,attempt;
  try{
@@ -99,7 +101,7 @@ app.post('/api/local-run',{preHandler:requireOwner},async(req,reply)=>{
 const dispatching=new Set();
 app.post('/api/dispatch',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(t=>t.id===id);
- if(!t||dispatching.has(id)||!canDispatch(state,t))return reply.code(409).send({error:'Task not eligible'});
+ if(!t||!requestedScope(req,t)||dispatching.has(id)||!canDispatch(state,t))return reply.code(409).send({error:'Task not eligible'});
  if(!health().ready)return reply.code(503).send({error:'Infrastructure unavailable'});
  const c=state.teams[t.project][t.agent],scope=taskScope(state,t);dispatching.add(id);let attempt;
  try{
@@ -115,14 +117,14 @@ const handoffBusy=new Set();
 app.post('/api/github-handoff',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project),c=t&&state.teams[t.project]?.[t.agent];
  if(req.body?.authorize!==true)return reply.code(403).send({error:'Explicit issue publication authorization required'});
- if(!t||!canStartWork(state,t)||!p||p.type!=='github'||!c||c.provider==='Ollama'||c.channel==='api'||activeLocal===id||handoffBusy.has(id)||!health().ready)return reply.code(409).send({error:'Choose a currently authorized acknowledged Web-mode GitHub directive'});
+ if(!t||!requestedScope(req,t)||!canStartWork(state,t)||!p||p.type!=='github'||!c||c.provider==='Ollama'||c.channel==='api'||activeLocal===id||handoffBusy.has(id)||!health().ready)return reply.code(409).send({error:'Choose a currently authorized acknowledged Web-mode GitHub directive'});
  const scope=taskScope(state,t);handoffBusy.add(id);let attempt;
  try{
   const bridge=githubBridge(),plan=await bridge.prepare(p);
   await mutate(s=>{attempt=reserveWork(s,id,'handoff',scope,health());const x=s.tasks.find(x=>x.id===id);x.handoff={state:'pending',plan,at:new Date().toISOString(),attemptId:attempt.id};});
-  assertAttempt(state,attempt,health());
+  const reservedTask=assertAttempt(state,attempt,health());if(JSON.stringify(reservedTask.handoff.plan)!==JSON.stringify(plan))throw Error('Handoff plan changed');
   const issue=await bridge.create(plan,t,c,roleNames[t.agent]);
-  await mutate(s=>{finishWork(s,attempt,health(),'queued',x=>{x.handoff={...x.handoff,state:'created',issue};});});
+  await mutate(s=>{finishWork(s,attempt,health(),'queued',x=>{if(JSON.stringify(x.handoff.plan)!==JSON.stringify(plan))throw Error('Handoff plan changed');x.handoff={...x.handoff,state:'created',issue};});});
   return {issue,executed:false};
  }catch(e){if(attempt)await mutate(s=>{markUncertain(s,attempt);});return reply.code(503).send({error:attempt?'Issue publication uncertain. Reconcile the existing issue; do not duplicate.':'Issue preparation failed; no publication attempted'});}
  finally{handoffBusy.delete(id);}
@@ -134,7 +136,7 @@ app.post('/api/github-reconcile',{preHandler:requireOwner},async(req,reply)=>{
 });
 app.post('/api/github-result',{preHandler:requireOwner},async(req,reply)=>{
  const id=req.body?.task,t=state.tasks.find(x=>x.id===id),p=t&&state.projects.find(x=>x.id===t.project);
- if(!t||!p||t.status!=='queued'||t.workAttempt?.state==='reserved'||t.handoff?.state!=='created'||handoffBusy.has(id))return reply.code(409).send({error:'No eligible GitHub handoff'});
+ if(!t||!p||!requestedScope(req,t)||t.status!=='queued'||t.workAttempt?.state==='reserved'||t.handoff?.state!=='created'||handoffBusy.has(id))return reply.code(409).send({error:'No eligible GitHub handoff'});
  handoffBusy.add(id);try{const fence=captureHandoff(state,t,['created']);const evidence=await githubBridge().verify(p,t,req.body.number);await mutate(s=>{const x=assertHandoff(s,fence,['created']);x.evidence=evidence;x.status='review';});return {evidence};}catch(e){return reply.code(e.statusCode||503).send({error:'GitHub result unavailable or authorization changed'});}finally{handoffBusy.delete(id);}
 });
 // Owner-only local closure. Never claim remote cancellation or replay a directive.

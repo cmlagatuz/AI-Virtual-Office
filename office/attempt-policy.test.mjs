@@ -50,3 +50,6 @@ test('read-only handoff result cannot apply after config, task, plan or project 
 test('same-role other-project telemetry is not cleared or overwritten by stale completion',()=>{
  const s=fixture('Ollama');ack(s);const a=work(s,'local'),t=s.tasks[0];s.agents.pm={task:'other',project:'q',attemptId:'other',status:'working',at:2};const before=structuredClone(s.agents);setLocalAgent(s,t,a,'review');markUncertain(s,a);assert.deepEqual(s.agents,before);
 });
+
+test('malformed persisted attempt timestamp is rejected without a RangeError',()=>{const s=fixture();ack(s);const t=s.tasks[0];t.dispatchAttempt.startedAt=Number.MAX_SAFE_INTEGER-120000;t.dispatchAttempt.expiresAt=Number.MAX_SAFE_INTEGER;t.dispatchAttempt.finishedAt=Number.MAX_SAFE_INTEGER;assert.equal(receiptCurrent(s,t),false);assert.equal(canStartWork(s,t),false);});
+test('working telemetry cannot overwrite another active same-role project',()=>{const s=fixture('Ollama');ack(s);const a=work(s,'local');s.agents.pm={task:'other',project:'q',attemptId:'other',status:'working',at:2};const before=structuredClone(s.agents);assert.throws(()=>setLocalAgent(s,s.tasks[0],a,'working'));assert.deepEqual(s.agents,before);});

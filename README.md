@@ -1,6 +1,6 @@
 # AI Virtual Office
 
-**Version 1.0.1** — [Release notes and quick start](RELEASE-NOTES.md).
+**Development preview (1.1.0-preview.3)** — provisional, not a release. [Historical release notes](RELEASE-NOTES.md).
 
 A local-first, animated workspace for monitoring AI engineering teams. Register GitHub repositories or local project folders, assign recorded directives and follow agent-reported task states from a furnished isometric office.
 
@@ -19,7 +19,7 @@ Download [demo.html](demo.html) using GitHub's Raw/Download raw file control, sa
 
 ## Windows quick start
 
-1. Download the Version 1.0.1 source ZIP and extract it.
+1. Download the complete Owner-authorized candidate source ZIP containing office/package-lock.json and extract it.
 2. Install Node.js 24 LTS with bundled npm if necessary.
 3. Double-click `Start-AI-Office.cmd`. It installs office dependencies from the committed lockfile when needed and creates local configuration only if absent.
 4. Open **http://localhost:5173**. The wizard checks your existing Docker and n8n installation and skips installation when both are healthy.
@@ -62,7 +62,7 @@ Project setup now verifies read-only repository metadata or directory existence.
 
 Run the office before installing any prerequisites. The wizard automatically discovers standard local n8n containers and skips the installation page once both services are healthy. Step 5 downloads the committed workflow directly from the office server and opens n8n. Existing installations are never reinstalled or modified by detection. See [setup guide](docs/SETUP.md).
 
-Windows quick start: extract the Version 1.0.1 source archive and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs or repairs office dependencies from the committed lockfile. See [setup guide](docs/SETUP.md).
+Windows quick start: extract the complete Owner-authorized candidate archive containing office/package-lock.json and double-click `Start-AI-Office.cmd`. Existing Docker/n8n services are detected; the launcher does not install them or modify their data. It creates missing local configuration only and installs or repairs office dependencies from the committed lockfile. See [setup guide](docs/SETUP.md).
 
 ## Private phone monitoring
 Use `Start-Phone-Viewer.cmd` and private Tailscale Serve HTTPS to view the animated office away from your PC. The viewer is opt-in, separately authenticated and read-only, with sensitive project and task contents omitted. See [phone setup](docs/PHONE-VIEW.md).
@@ -78,6 +78,8 @@ For no-admin remote monitoring, use the wizard's portable ngrok instructions and
 ## Employee profiles and learning (draft review branch)
 Step 3 selects providers and web/API channels with optional codenames; no character-limit field. Private experience records Owner decisions and attested correction lessons. Draft Markdown profiles and proposed worker retrieval remain inactive pending Claude and Owner review. See `employee-profiles/README.md` and `employee-profiles/PROVIDER-AND-LEARNING.md`. API selections do not grant provider access; cloud API execution remains blocked.
 
-## Reproducible setup (AIVO-002 draft)
+## Reproducible setup (development draft)
 
-The office npm lockfile pins the resolved dependency graph without changing the existing package major-version ranges. Windows launchers use the locked installer, preserve existing configuration/data and reuse a verified previous install when possible. Use Node.js 24 LTS or Node.js 22.12+ within the 22.x line, with npm 10 or 11. See [setup](docs/SETUP.md) for the no-unlocked-fallback policy, qualification and troubleshooting. Node 26 migration and Owner-PC runtime acceptance remain separate work.
+The office npm lockfile pins the resolved dependency graph without changing the existing package major-version ranges. Windows launchers use the locked installer, preserve existing configuration/data and reuse a verified previous install when possible. Installer policy: Node.js 22.16+ within 22.x or 24.x, npm 10 or 11. Exact tested pairs: Linux 22.16.0/10.9.2 and Linux/Windows 24.22.3/11.19.1; other patches and combinations are not qualified by these tests. See [setup](docs/SETUP.md) for the no-unlocked-fallback policy, qualification and troubleshooting. Node 26 migration and Owner-PC runtime acceptance remain separate work.
+
+Use `npm run dev`, `npm run preview` or the Windows launchers for the shared runtime/maintenance reservation. Direct `node server.mjs` or manual `npm ci` bypasses the guard and is unsupported outside isolated CI; never run those in an active installation. See [safe recovery](docs/SETUP.md#runtime-reservation-and-credential-recovery). No release or physical-PC acceptance is claimed.

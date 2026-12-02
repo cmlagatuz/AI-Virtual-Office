@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env server.mjs",
+    "dev": "node prepare-local.mjs --start",
     "build": "vite build",
-    "preview": "node --env-file-if-exists=.env server.mjs",
+    "preview": "node prepare-local.mjs --start",
     "test": "node --test *.test.mjs"
   },
   "dependencies": {

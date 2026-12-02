@@ -1,4 +1,4 @@
-import {open,readFile,writeFile,lstat,realpath,unlink,link} from 'node:fs/promises';
+import {open,readFile,writeFile,lstat,realpath,unlink,link,mkdir} from 'node:fs/promises';
 import {readFileSync,unlinkSync,lstatSync} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -100,11 +100,12 @@ async function install(){
   console.log('Installing AI Virtual Office dependencies from the committed lockfile only...');
   if(npm(ciArgs).status!==0)fail('Locked npm ci failed. Check the network and npm error above; existing local configuration and data were not changed.');
   if(!await installedVersionsMatch(manifest,lock)||npm(['ls','--all','--silent','--include=dev','--include=optional'],true).status!==0)fail('Installed dependency tree verification failed.');
+  await mkdir(join(office,'node_modules'),{recursive:true});
   await writeFile(marker,fingerprint+'\n',{mode:0o600});
   console.log('Locked dependency installation completed.');
 }
 const keys=['OFFICE_OWNER_TOKEN','OFFICE_RUNNER_TOKEN','OFFICE_AGENT_EVENT_TOKEN'];
-const validBearer=v=>typeof v==='string'&&/^[!-~]{32,512}$/.test(v);
+const validBearer=v=>typeof v==='string'&&/^[A-Za-z0-9._~+\/=-]{32,512}$/.test(v);
 const validFileToken=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 async function readCredential(file,label){
   try{
@@ -114,7 +115,7 @@ async function readCredential(file,label){
   }catch(e){if(e.code==='ENOENT')return null;throw e;}
 }
 function validate(values,viewer,automation,context){
-  for(const k of keys.slice(0,2))if(!validBearer(values[k]))fail(context+': '+k+' missing or invalid; require 32–512 printable non-space ASCII characters. Repair privately; no values displayed.');
+  for(const k of keys.slice(0,2))if(!validBearer(values[k]))fail(context+': '+k+' missing or invalid; require 32–512 ASCII token characters (letters, digits, . _ ~ + / = -). Repair privately; no values displayed.');
   if(values[keys[2]]&&!validBearer(values[keys[2]]))fail(context+': optional agent-event token invalid; repair privately.');
   const credentials=[values[keys[0]],values[keys[1]],values[keys[2]],viewer,automation].filter(Boolean);
   if(new Set(credentials).size!==credentials.length)fail(context+': credentials must be distinct. Repair privately; no values displayed.');

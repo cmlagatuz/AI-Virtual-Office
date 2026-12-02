@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,copyFile,writeFile,readFile,rm,mkdir,stat} from 'node:fs/promises';
+import {mkdtemp,copyFile,writeFile,readFile,rm,mkdir,stat,symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
@@ -61,6 +61,7 @@ test('actual long-lived runtime wrapper holds same reservation across temp roots
   await writeFile(join(d,'package.json'),JSON.stringify(pkg));await writeFile(join(d,'package-lock.json'),JSON.stringify({name:pkg.name,version:pkg.version,lockfileVersion:3,requires:true,packages:{'':{name:pkg.name,version:pkg.version}}}));
   await writeFile(join(d,'server.mjs'),"import {writeFileSync} from 'node:fs';writeFileSync('runtime-ready','ready');setInterval(()=>{},1000);");
   const ta=join(d,'tmp-a'),tb=join(d,'tmp-b');await mkdir(ta);await mkdir(tb);
+  const alias=join(tb,'alias');await symlink(d,alias,process.platform==='win32'?'junction':'dir');
   const child=spawn(process.execPath,[join(d,'prepare-local.mjs'),'--start'],{cwd:d,env:{...env,TMP:ta,TEMP:ta,TMPDIR:ta},stdio:['ignore','pipe','pipe'],windowsHide:true});
   let log='';child.stdout.on('data',x=>log+=x);child.stderr.on('data',x=>log+=x);
   const stopped=new Promise(resolve=>child.once('exit',resolve));
@@ -71,8 +72,9 @@ test('actual long-lived runtime wrapper holds same reservation across temp roots
     for(const args of [[],['--install'],['--start']]){
       const r=invoke(d,args,{TEMP:tb,TMP:tb,TMPDIR:tb});assert.equal(r.status,1,output(r));assert.match(output(r),/operation reserved/);assert.equal(await read(d,'.office-operation.lock'),before);
     }
+    const viaAlias=invoke(alias,['--install'],{TEMP:tb,TMP:tb,TMPDIR:tb});assert.equal(viaAlias.status,1,output(viaAlias));assert.match(output(viaAlias),/operation reserved/);
     assert.equal(child.exitCode,null);assert.equal(await read(d,'runtime-ready'),'ready');
-  }finally{child.kill('SIGTERM');await stopped;}
+  }finally{child.kill('SIGTERM');await stopped;await rm(alias,{force:true});}
   // Windows may terminate the process without JS exit handlers. Never delete a live or unknown guard.
   if(await exists(d,'.office-operation.lock')){
     assert.equal(process.platform,'win32');const r=invoke(d);assert.equal(r.status,1,output(r));await rm(join(d,'.office-operation.lock'));

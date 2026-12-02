@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, feature/phone-view-v1.0.1, feature/employee-profile-review]
   pull_request:
-    branches: [main, feature/employee-profile-review, review/claude-stabilization, feature/dependency-workflows, feature/development-n8n-coordinator, feature/aivo-004-dependency-ui]
+    branches: [main, feature/employee-profile-review, review/claude-stabilization, feature/dependency-workflows, feature/development-n8n-coordinator, feature/aivo-004-dependency-ui, feature/aivo-007-integrated-qualification]
 permissions:
   contents: read
 jobs:
@@ -52,6 +52,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.22.3'
+      - name: Run installer negative and runtime reservation tests on Windows
+        working-directory: office
+        run: node --test prepare-local.test.mjs
       - name: Exercise Windows launcher clean install, reuse, repair and config preservation
         shell: pwsh
         run: |

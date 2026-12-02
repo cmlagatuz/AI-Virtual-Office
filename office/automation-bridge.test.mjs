@@ -1,3 +1,4 @@
+import {approvedTask} from './local-evidence.fixture.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {automationTick,createAutomationBridge} from './automation-bridge.mjs';
 const task={id:'t',agent:'pm',project:'p',status:'queued',automation:true,createdAt:'2026-01-01'},project={id:'p',type:'github'};
 function fixture(t=task,provider='ChatGPT'){const calls=[];return {calls,options:{tasks:[t],projects:[project],teams:{p:{pm:{provider}}},verified:{p:true},ready:true,now:100000,lastAttempt:new Map(),invoke:async(url,payload)=>calls.push({url,payload}),findResult:async()=>12}}}
@@ -9,4 +10,6 @@ test('real HTTP scheduler listener has distinct credential, fixed route, no appr
 
 test('cloud API selection fails closed without a verified zero-cost adapter',async()=>{const f=fixture({...task,receipt:{}},'ChatGPT');f.options.teams.p.pm.channel='api';assert.equal((await automationTick(f.options)).action,'blocked');assert.equal(f.calls.length,0);});
 
-test('scheduler skips waiting and blocked dependencies and advances only accepted work',async()=>{const dep={id:'dep',project:'p',status:'review'},f=fixture({...task,dependsOn:['dep']});f.options.tasks.push(dep);assert.equal((await automationTick(f.options)).action,'idle');assert.equal(f.calls.length,0);dep.status='cancelled';assert.equal((await automationTick(f.options)).action,'idle');dep.status='approved';dep.decision={decision:'approve',at:'2026-12-01'};dep.result={kind:'local_model_text'};assert.equal((await automationTick(f.options)).action,'acknowledged');assert.equal(f.calls.length,1);});
+test('scheduler skips waiting and blocked dependencies and advances only accepted work',async()=>{const dep={id:'dep',project:'p',status:'review'},f=fixture({...task,dependsOn:['dep']});f.options.tasks.push(dep);assert.equal((await automationTick(f.options)).action,'idle');assert.equal(f.calls.length,0);dep.status='cancelled';assert.equal((await automationTick(f.options)).action,'idle');Object.assign(dep,approvedTask('dep'));assert.equal((await automationTick(f.options)).action,'acknowledged');assert.equal(f.calls.length,1);});
+
+test('scheduler invokes nothing for corrupt duplicate task IDs',async()=>{const f=fixture();f.options.tasks.push({...task,project:'other'});assert.equal((await automationTick(f.options)).action,'idle');assert.equal(f.calls.length,0);});
